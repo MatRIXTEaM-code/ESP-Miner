@@ -37,6 +37,8 @@ SRCS
     "./http_server/system_api_json.c"
     "./http_server/theme_api.c"
     "./http_server/otp_api.c"
+    "./http_server/mqtt_api.c"
+    "./mqtt/mqtt_pub.c"
     "./otp/otp.c"
     "./otp/otp_core.c"
     "./otp/otp_sha1.c"
@@ -107,6 +109,8 @@ PRIV_REQUIRES
     "esp_mm"
     "bt"
     "mbedtls"
+    "mqtt"
+    "esp-tls"
 
 EMBED_FILES "http_server/recovery_page.html"
 )

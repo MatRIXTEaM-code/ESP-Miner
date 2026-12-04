@@ -31,6 +31,7 @@
 #include "setup_ble.h"
 #include "esp_ota_ops.h"
 #include "otp/otp.h"
+#include "mqtt/mqtt_pub.h"
 
 static GlobalState GLOBAL_STATE;
 
@@ -181,6 +182,9 @@ void app_main(void)
 
         // start the API for AxeOS
         start_rest_server(&GLOBAL_STATE);
+
+        // optional MQTT publisher (off unless enabled in Settings)
+        mqtt_pub_start(&GLOBAL_STATE);
     }
 
     // Pre-cache partition descriptions and space usage percentage

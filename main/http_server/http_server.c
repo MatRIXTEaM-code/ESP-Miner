@@ -34,6 +34,7 @@
 #include "statistics_task.h"
 #include "theme_api.h"
 #include "otp_api.h"
+#include "mqtt_api.h"
 #include "otp/otp.h"
 #include "axe-os/api/system/asic_settings.h"
 #include "display.h"
@@ -1922,6 +1923,9 @@ esp_err_t start_rest_server(GlobalState * global_state)
 
     // Register OTP (TOTP login) endpoints
     ESP_ERROR_CHECK(register_otp_api_endpoints(server, rest_context, GLOBAL_STATE));
+
+    // Register MQTT settings endpoints
+    ESP_ERROR_CHECK(register_mqtt_api_endpoints(server, rest_context));
 
     /* URI handler for fetching system info */
     httpd_uri_t system_info_get_uri = {

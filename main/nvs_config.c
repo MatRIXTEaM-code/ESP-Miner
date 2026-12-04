@@ -134,6 +134,15 @@ static Settings settings[NVS_CONFIG_COUNT] = {
     [NVS_CONFIG_OTP_SESSION_KEY]                       = {.nvs_key_name = "otp_sesskey",     .type = TYPE_STR,   .default_value = {.str = ""}},
     [NVS_CONFIG_OTP_BOOT_ID]                           = {.nvs_key_name = "otp_boot_id",     .type = TYPE_U64},
     [NVS_CONFIG_OTP_LAST_STEP]                         = {.nvs_key_name = "otp_last_step",   .type = TYPE_U64},
+
+    // MQTT. No rest_name on purpose: handled by /api/mqtt, so the password is never sent back to the browser.
+    [NVS_CONFIG_MQTT_ENABLED]                          = {.nvs_key_name = "mqtt_enabled",    .type = TYPE_BOOL},
+    [NVS_CONFIG_MQTT_URI]                              = {.nvs_key_name = "mqtt_uri",        .type = TYPE_STR,   .default_value = {.str = ""}},
+    [NVS_CONFIG_MQTT_USER]                             = {.nvs_key_name = "mqtt_user",       .type = TYPE_STR,   .default_value = {.str = ""}},
+    [NVS_CONFIG_MQTT_PASS]                             = {.nvs_key_name = "mqtt_pass",       .type = TYPE_STR,   .default_value = {.str = ""}},
+    [NVS_CONFIG_MQTT_TOPIC]                            = {.nvs_key_name = "mqtt_topic",      .type = TYPE_STR,   .default_value = {.str = ""}},
+    [NVS_CONFIG_MQTT_SECONDS]                          = {.nvs_key_name = "mqtt_secs",       .type = TYPE_U16,   .default_value = {.u16 = 30}},
+    [NVS_CONFIG_MQTT_HA]                               = {.nvs_key_name = "mqtt_ha",         .type = TYPE_BOOL,  .default_value = {.b = true}},
 };
 
 Settings *nvs_config_get_settings(NvsConfigKey key)
