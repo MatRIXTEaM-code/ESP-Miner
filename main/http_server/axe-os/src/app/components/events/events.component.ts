@@ -1,4 +1,5 @@
 import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { Component, OnDestroy, OnInit } from '@angular/core';
 
@@ -24,7 +25,8 @@ const KEEP = 200;
   selector: 'app-events',
   templateUrl: './events.component.html',
   standalone: true,
-  imports: [CommonModule]
+  imports: [CommonModule, FormsModule],
+  styleUrls: ['./events.component.scss']
 })
 export class EventsComponent implements OnInit, OnDestroy {
   /** newest first */
@@ -32,6 +34,8 @@ export class EventsComponent implements OnInit, OnDestroy {
   public loaded = false;
   public failed = false;
   public onlyProblems = false;
+  public filter: 'all' | 'warn' | 'error' = 'all';
+  public query = '';
 
   private lastId = 0;
   private timer?: ReturnType<typeof setInterval>;
@@ -77,7 +81,43 @@ export class EventsComponent implements OnInit, OnDestroy {
   }
 
   public get shown(): MinerEvent[] {
-    return this.onlyProblems ? this.events.filter(e => e.level !== 'info') : this.events;
+    const q = this.query.trim().toLowerCase();
+    return this.events.filter(e =>
+      (this.filter === 'all' || (this.filter === 'warn' ? e.level === 'warn' : e.level === 'error')) &&
+      (!q || e.message.toLowerCase().includes(q)));
+  }
+
+  public count(level: string): number { return this.events.filter(e => e.level === level).length; }
+
+  public setFilter(f: 'all' | 'warn' | 'error'): void { this.filter = this.filter === f ? 'all' : f; }
+
+  /** How long ago the newest event happened, using the miner's clock when it has one. */
+  public get lastText(): string {
+    const e = this.events[0];
+    if (!e) { return '-'; }
+    return e.time > 0 ? this.ago(Date.now() / 1000 - e.time) : 'up ' + this.duration(e.uptime);
+  }
+
+  public ago(sec: number): string {
+    if (sec < 90) { return Math.max(0, Math.round(sec)) + ' s ago'; }
+    if (sec < 5400) { return Math.round(sec / 60) + ' min ago'; }
+    if (sec < 172800) { return (sec / 3600).toFixed(1) + ' h ago'; }
+    return Math.round(sec / 86400) + ' days ago';
+  }
+
+  public rel(e: MinerEvent): string { return e.time > 0 ? this.ago(Date.now() / 1000 - e.time) : ''; }
+
+  public icon(e: MinerEvent): string {
+    const m = e.message.toLowerCase();
+    if (e.level === 'error') { return 'pi-times-circle'; }
+    if (e.level === 'warn') { return 'pi-exclamation-triangle'; }
+    if (m.includes('wi-fi') || m.includes('wifi')) { return 'pi-wifi'; }
+    if (m.includes('firmware') || m.includes('update')) { return 'pi-download'; }
+    if (m.includes('pause') || m.includes('resume')) { return 'pi-pause'; }
+    if (m.includes('start') || m.includes('restart') || m.includes('boot')) { return 'pi-power-off'; }
+    if (m.includes('pool') || m.includes('stratum')) { return 'pi-server'; }
+    if (m.includes('temp') || m.includes('fan')) { return 'pi-sun'; }
+    return 'pi-info-circle';
   }
 
   public when(e: MinerEvent): string {

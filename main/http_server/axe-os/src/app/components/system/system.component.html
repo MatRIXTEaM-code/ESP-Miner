@@ -1,18 +1,65 @@
-@if (systemRows$ | async; as rows) {
-  <div class="card">
-    <h2>System</h2>
-    <div class="mt-4">
-      <table>
-        @for (row of rows; track trackByRowLabel($index, row)) {
-          <tr>
-            <td class="text-secondary align-top whitespace-nowrap pr-4 py-1" [ngClass]="row.class">{{ row.label }}</td>
-            <td class="align-top line-break-anywhere py-1" [ngClass]="(row.class || '') + ' ' + (row.valueClass || '')" [style.color]="row.color || null" [attr.sensitive-data]="row.isSensitiveData ? '' : null" [appTooltip]="row.tooltip ?? ''">{{ row.value }}</td>
-          </tr>
+@if (hero$ | async; as h) {
+  <div class="sys">
+    <div class="card sys-hero">
+      <div class="sys-id">
+        <div class="sys-chip" [style.--chip]="h.color"><i class="pi pi-microchip"></i></div>
+        <div>
+          <div class="sys-label">Device</div>
+          <h2 class="sys-model">{{ h.model }}</h2>
+          <div class="sys-sub">{{ h.asic }} &middot; board {{ h.board }}</div>
+        </div>
+        <div class="sys-fw">
+          <span class="sys-pill"><i class="pi pi-tag"></i> Firmware {{ h.version }}</span>
+          <span class="sys-pill dim">ESP-IDF {{ h.idf }}</span>
+        </div>
+      </div>
+
+      <div class="sys-rings">
+        @for (r of h.rings; track r.label) {
+          <div class="sys-ring" [ngClass]="r.cls">
+            <svg viewBox="0 0 100 100" role="img" [attr.aria-label]="r.label + ' ' + r.text">
+              <circle cx="50" cy="50" r="40" class="r-bg" />
+              <circle cx="50" cy="50" r="40" class="r-fg" [attr.stroke-dasharray]="dash(r.pct)" transform="rotate(-90 50 50)" />
+            </svg>
+            <div class="r-mid"><b>{{ r.text }}</b><span>{{ r.label }}</span></div>
+            <div class="r-sub">{{ r.sub }}</div>
+          </div>
         }
-      </table>
-      <button class="btn btn-primary mt-5" (click)="identifyDevice()">
-        Identify device
-      </button>
+      </div>
     </div>
+
+    <div class="sys-tiles">
+      <div class="sys-tile"><i class="pi pi-clock"></i><span>Uptime</span><b>{{ h.uptime }}</b></div>
+      <div class="sys-tile"><i class="pi pi-history"></i><span>Total uptime</span><b>{{ h.totalUptime }}</b></div>
+      <div class="sys-tile"><i class="pi pi-bolt"></i><span>Total hashes</span><b class="sm">{{ h.hashes }}</b></div>
+      <div class="sys-tile"><i class="pi pi-chart-line"></i><span>Total log2 work</span><b>{{ h.work }}</b></div>
+      <div class="sys-tile"><i class="pi pi-refresh"></i><span>Last restart</span><b class="sm">{{ h.reset }}</b></div>
+      <div class="sys-tile"><i class="pi pi-wifi"></i><span>Network</span><b class="sm">{{ h.ip }}</b><em>{{ h.ssid }}</em></div>
+    </div>
+
+    <div class="card sys-mem">
+      <div class="sys-row"><h3>Memory</h3><span class="sys-sub">free heap {{ h.heapTotal }}</span></div>
+      <div class="sys-bar"><div class="sys-bar-fill" [style.width.%]="h.heapPct"></div></div>
+      <div class="sys-row sys-sub"><span>lowest free ever {{ h.heapMin }}</span><span>largest single block {{ h.heapMax }}</span><span>internal (fast) {{ h.heapInternal }}</span></div>
+    </div>
+
+    <div class="card">
+      <div class="sys-row">
+        <h3>All details</h3>
+        <button class="btn btn-secondary" type="button" (click)="showAll = !showAll">{{ showAll ? 'Hide' : 'Show' }}</button>
+      </div>
+      @if (showAll && (systemRows$ | async); as rows) {
+        <table class="mt-3">
+          @for (row of rows; track trackByRowLabel($index, row)) {
+            <tr>
+              <td class="text-secondary align-top whitespace-nowrap pr-4 py-1" [ngClass]="row.class">{{ row.label }}</td>
+              <td class="align-top line-break-anywhere py-1" [ngClass]="(row.class || '') + ' ' + (row.valueClass || '')" [style.color]="row.color || null" [attr.sensitive-data]="row.isSensitiveData ? '' : null" [appTooltip]="row.tooltip ?? ''">{{ row.value }}</td>
+            </tr>
+          }
+        </table>
+      }
+    </div>
+
+    <div><button class="btn btn-primary" (click)="identifyDevice()"><i class="pi pi-eye mr-2"></i>Identify device</button></div>
   </div>
 }

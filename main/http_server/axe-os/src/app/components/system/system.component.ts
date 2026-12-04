@@ -21,6 +21,13 @@ type TableRow = {
   tooltip?: string;
 }
 
+export type Ring = { label: string; pct: number; text: string; sub: string; cls: string };
+export type Hero = {
+  model: string; asic: string; board: string; version: string; idf: string; uptime: string; totalUptime: string;
+  hashes: string; work: string; reset: string; rings: Ring[]; heapTotal: string; heapInternal: string; heapMin: string; heapMax: string;
+  heapPct: number; heapMinPct: number; color: string; ip: string; ssid: string; rssi: number;
+};
+
 type CombinedData = {
   info: ISystemInfo,
   asic: ISystemASIC
@@ -29,10 +36,14 @@ type CombinedData = {
 @Component({
     selector: 'app-system',
     templateUrl: './system.component.html',
+    styleUrls: ['./system.component.scss'],
     standalone: false
 })
 export class SystemComponent implements OnInit, OnDestroy {
   public systemRows$: Observable<TableRow[]>;
+  public hero$: Observable<Hero>;
+  public showAll = false;
+  public readonly C = 2 * Math.PI * 40;
   public isConnected$: Observable<boolean>;
 
   private destroy$ = new Subject<void>();
@@ -54,6 +65,8 @@ export class SystemComponent implements OnInit, OnDestroy {
       map(([info, asic]) => ({ info, asic }))
     );
 
+    this.hero$ = combinedData$.pipe(map(data => this.getHero(data)));
+
     this.systemRows$ = combinedData$.pipe(
       map(data => this.getSystemRows(data))
     );
@@ -68,6 +81,35 @@ export class SystemComponent implements OnInit, OnDestroy {
   ngOnDestroy() {
     this.destroy$.next();
     this.destroy$.complete();
+  }
+
+  public dash(pct: number): string { return `${Math.max(0, Math.min(100, pct)) / 100 * this.C} ${this.C}`; }
+
+  getHero(d: CombinedData): Hero {
+    const i: any = d.info;
+    const cpu = Number(i.cpuUsage) || 0;
+    const rssi = Number(i.wifiRSSI) || -100;
+    const wifi = Math.max(0, Math.min(100, Math.round(((rssi + 90) / 40) * 100)));
+    const power = Number(i.power) || 0, maxP = Number(i.maxPower) || 0;
+    const powerPct = maxP > 0 ? (power / maxP) * 100 : 0;
+    const fan = Number(i.fanspeed) || 0;
+    const heap = Number(i.freeHeap) || 0, minHeap = Number(i.minFreeHeap) || 0, maxBlock = Number(i.maxAllocHeap) || 0;
+    return {
+      model: d.asic.deviceModel || 'Other', asic: (d.asic.asicCount > 1 ? d.asic.asicCount + 'x ' : '') + d.asic.ASICModel,
+      board: i.boardVersion, version: i.version, idf: i.idfVersion,
+      uptime: DateAgoPipe.transform(i.uptimeSeconds), totalUptime: DateAgoPipe.transform(i.totalUptimeSeconds || 0),
+      hashes: formatNumber(i.totalHashes || 0, 'en-us'), work: (i.totalLog2Work || 0).toFixed(2), reset: i.resetReason,
+      color: d.asic.swarmColor || 'var(--color-primary)', ip: i.ipv4, ssid: i.ssid, rssi,
+      heapTotal: ByteSuffixPipe.transform(heap), heapInternal: ByteSuffixPipe.transform(i.freeHeapInternal),
+      heapMin: ByteSuffixPipe.transform(minHeap), heapMax: ByteSuffixPipe.transform(maxBlock),
+      heapPct: heap > 0 ? Math.min(100, (minHeap / heap) * 100) : 0, heapMinPct: heap > 0 ? Math.min(100, (maxBlock / heap) * 100) : 0,
+      rings: [
+        { label: 'CPU', pct: cpu, text: cpu.toFixed(0) + '%', sub: 'usage', cls: cpu > 85 ? 'bad' : cpu > 65 ? 'ok' : 'good' },
+        { label: 'Wi-Fi', pct: wifi, text: wifi + '%', sub: rssi + ' dBm', cls: wifi < 40 ? 'bad' : wifi < 60 ? 'ok' : 'good' },
+        { label: 'Power', pct: powerPct, text: power.toFixed(1) + ' W', sub: maxP > 0 ? 'of ' + maxP.toFixed(0) + ' W limit' : 'draw', cls: powerPct > 90 ? 'bad' : powerPct > 75 ? 'ok' : 'good' },
+        { label: 'Fan', pct: fan, text: fan.toFixed(0) + '%', sub: (i.fanrpm || 0) + ' rpm', cls: fan > 95 ? 'ok' : 'good' }
+      ]
+    };
   }
 
   trackByRowLabel(index: number, row: TableRow): string {

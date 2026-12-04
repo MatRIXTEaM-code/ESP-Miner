@@ -1,47 +1,69 @@
-<div class="card">
-  <h2>Diagnostics</h2>
-  <p class="mt-0 text-secondary">
-    Checks your miner for common problems: Wi-Fi, memory, fan, temperatures, power, hashrate, rejected shares, the pool and recent events.
-    It only reads information. Nothing is changed, and passwords are never included.
-  </p>
-  <button class="btn" type="button" (click)="run()" [disabled]="running">{{ running ? 'Checking...' : (result ? 'Run the check again' : 'Run the check') }}</button>
-</div>
+<div class="dg">
+  <div class="card dg-head">
+    <div class="dg-title">
+      <div>
+        <h2>Diagnostics</h2>
+        <p class="dg-sub">Checks Wi-Fi, memory, fan, temperatures, power, hashrate, rejected shares, the pool and recent events. It only reads information. Nothing is changed, and passwords are never included.</p>
+      </div>
+      <button class="btn dg-run" type="button" (click)="run()" [disabled]="running">
+        <i class="pi" [ngClass]="running ? 'pi-spin pi-spinner' : 'pi-heart'"></i> {{ running ? 'Checking...' : (result ? 'Run the check again' : 'Run the check') }}
+      </button>
+    </div>
+  </div>
 
-@if (result) {
-  <div class="card">
-    <div class="flex justify-between flex-wrap gap-2 mb-3">
-      <h2 class="mb-0">
-        @if (problems.length) { {{ problems.length }} problem{{ problems.length === 1 ? '' : 's' }} found }
-        @else if (checks.length) { Mostly fine, {{ checks.length }} thing{{ checks.length === 1 ? '' : 's' }} to check }
-        @else { All good }
-      </h2>
-      <span class="text-secondary">{{ result.when | date:'mediumTime' }}</span>
+  @if (result) {
+    <div class="card dg-score" [ngClass]="scoreClass">
+      <div class="dg-ring">
+        <svg viewBox="0 0 120 120" role="img" [attr.aria-label]="'Health score ' + score">
+          <circle cx="60" cy="60" r="52" class="r-bg" />
+          <circle cx="60" cy="60" r="52" class="r-fg" [attr.stroke-dasharray]="dash" transform="rotate(-90 60 60)" />
+        </svg>
+        <div class="r-mid"><b>{{ score }}</b><span>health</span></div>
+      </div>
+      <div class="dg-verdict">
+        <h2>{{ verdict }}</h2>
+        <div class="dg-sub">checked at {{ result.when | date:'mediumTime' }}</div>
+        <div class="dg-chips">
+          <span class="chip good"><i class="pi pi-check-circle"></i> {{ goods.length }} fine</span>
+          <span class="chip ok"><i class="pi pi-exclamation-circle"></i> {{ checks.length }} to check</span>
+          <span class="chip bad"><i class="pi pi-times-circle"></i> {{ problems.length }} problem{{ problems.length === 1 ? '' : 's' }}</span>
+        </div>
+      </div>
     </div>
 
-    @for (f of problems; track f.area + f.text) {
-      <div class="mb-2" style="border-left: 4px solid #ef4444; padding-left: 10px;"><b class="text-red-500">Problem · {{ f.area }}</b><br />{{ f.text }}</div>
+    @if (problems.length || checks.length) {
+      <div class="dg-grid">
+        @for (f of problems; track f.area + f.text) {
+          <div class="dg-card bad"><span class="dg-ic"><i class="pi" [ngClass]="icon(f.area)"></i></span><div><b>Problem &middot; {{ f.area }}</b><p>{{ f.text }}</p></div></div>
+        }
+        @for (f of checks; track f.area + f.text) {
+          <div class="dg-card ok"><span class="dg-ic"><i class="pi" [ngClass]="icon(f.area)"></i></span><div><b>Check &middot; {{ f.area }}</b><p>{{ f.text }}</p></div></div>
+        }
+      </div>
     }
-    @for (f of checks; track f.area + f.text) {
-      <div class="mb-2" style="border-left: 4px solid #f97316; padding-left: 10px;"><b class="text-orange-500">Check · {{ f.area }}</b><br />{{ f.text }}</div>
-    }
+
     @if (goods.length) {
-      <div class="mt-3 text-secondary">Looking fine:</div>
-      @for (f of goods; track f.area + f.text) {
-        <div class="mb-1" style="border-left: 4px solid #22c55e; padding-left: 10px;"><b>{{ f.area }}</b> · {{ f.text }}</div>
-      }
+      <div class="card">
+        <h3 class="dg-h">Looking fine</h3>
+        <div class="dg-grid">
+          @for (f of goods; track f.area + f.text) {
+            <div class="dg-card good"><span class="dg-ic"><i class="pi" [ngClass]="icon(f.area)"></i></span><div><b>{{ f.area }}</b><p>{{ f.text }}</p></div></div>
+          }
+        </div>
+      </div>
     }
-  </div>
 
-  <div class="card">
-    <h2>Full report</h2>
-    <p class="mt-0 text-secondary">For asking for help, copy or download this and send it. It contains no passwords.</p>
-    <div class="flex gap-2 flex-wrap mb-3">
-      <button class="btn" type="button" (click)="copy()">Copy report</button>
-      <button class="btn" type="button" (click)="download()">Download as text file</button>
-      <button class="btn btn-secondary" type="button" (click)="showReport = !showReport">{{ showReport ? 'Hide' : 'Show' }} report</button>
+    <div class="card">
+      <h3 class="dg-h">Full report</h3>
+      <p class="dg-sub">For asking for help, copy or download this and send it. It contains no passwords.</p>
+      <div class="flex gap-2 flex-wrap mb-3">
+        <button class="btn" type="button" (click)="copy()"><i class="pi pi-copy mr-2"></i>Copy report</button>
+        <button class="btn" type="button" (click)="download()"><i class="pi pi-download mr-2"></i>Download as text file</button>
+        <button class="btn btn-secondary" type="button" (click)="showReport = !showReport">{{ showReport ? 'Hide' : 'Show' }} report</button>
+      </div>
+      @if (showReport) {
+        <pre class="dg-pre">{{ result.report }}</pre>
+      }
     </div>
-    @if (showReport) {
-      <pre style="white-space: pre-wrap; word-break: break-word; max-height: 480px; overflow: auto; font-size: 0.85em;">{{ result.report }}</pre>
-    }
-  </div>
-}
+  }
+</div>

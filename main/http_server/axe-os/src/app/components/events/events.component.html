@@ -1,45 +1,47 @@
-<div class="card">
-  <div class="flex justify-between flex-col md:items-center md:flex-row mb-3 gap-3">
-    <h2 class="mb-0">Events</h2>
-    <label class="flex items-center gap-2 cursor-pointer">
-      <input type="checkbox" [checked]="onlyProblems" (change)="onlyProblems = !onlyProblems" />
-      <span>Show warnings and errors only</span>
-    </label>
+<div class="ev">
+  <div class="card ev-head">
+    <div class="ev-title">
+      <h2>Events</h2>
+      <span class="ev-live"><i></i> live &middot; refreshes every 5 s</span>
+    </div>
+    <p class="ev-sub">What the miner did and anything odd it noticed. The list is kept in memory, so it starts empty after every restart.</p>
   </div>
 
-  <p class="mt-0 text-secondary">
-    What the miner did and anything odd it noticed. The list is kept in memory, so it starts empty after every restart.
-  </p>
-
   @if (!loaded) {
-    <p>Loading...</p>
+    <div class="card"><p class="ev-sub mb-0">Loading...</p></div>
   } @else {
     @if (failed) {
-      <p class="text-orange-500">Could not reach the miner. Trying again...</p>
+      <div class="ev-warn"><i class="pi pi-exclamation-triangle"></i> Could not reach the miner. Trying again...</div>
     }
-    @if (shown.length === 0) {
-      <p>Nothing to show yet.</p>
-    } @else {
-      <div class="overflow-x-auto">
-        <table class="w-full" style="border-collapse: collapse;">
-          <thead>
-            <tr class="text-left text-secondary">
-              <th class="py-2 pr-4">When</th>
-              <th class="py-2 pr-4">Level</th>
-              <th class="py-2">Event</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (e of shown; track e.id) {
-              <tr style="border-top: 1px solid var(--surface-border);">
-                <td class="py-2 pr-4 whitespace-nowrap">{{ when(e) }}</td>
-                <td class="py-2 pr-4 whitespace-nowrap font-medium" [ngClass]="levelClass(e)">{{ levelLabel(e) }}</td>
-                <td class="py-2" style="word-break: break-word;">{{ e.message }}</td>
-              </tr>
-            }
-          </tbody>
-        </table>
+
+    <div class="ev-tiles">
+      <button type="button" class="ev-tile" [class.on]="filter === 'all'" (click)="filter = 'all'"><i class="pi pi-list"></i><span>All events</span><b>{{ events.length }}</b></button>
+      <button type="button" class="ev-tile warn" [class.on]="filter === 'warn'" (click)="setFilter('warn')"><i class="pi pi-exclamation-triangle"></i><span>Warnings</span><b>{{ count('warn') }}</b></button>
+      <button type="button" class="ev-tile err" [class.on]="filter === 'error'" (click)="setFilter('error')"><i class="pi pi-times-circle"></i><span>Errors</span><b>{{ count('error') }}</b></button>
+      <div class="ev-tile static"><i class="pi pi-clock"></i><span>Latest</span><b class="sm">{{ lastText }}</b></div>
+    </div>
+
+    <div class="card ev-list">
+      <div class="ev-bar">
+        <div class="ev-search"><i class="pi pi-search"></i><input type="text" [(ngModel)]="query" placeholder="Search events" aria-label="Search events" /></div>
+        <span class="ev-sub">{{ shown.length }} shown</span>
       </div>
-    }
+
+      @if (shown.length === 0) {
+        <div class="ev-empty"><i class="pi pi-check-circle"></i><b>{{ filter === 'all' && !query ? 'Nothing to show yet' : 'No events match' }}</b><span>{{ filter === 'all' && !query ? 'Events appear here as the miner works.' : 'Try another filter or search.' }}</span></div>
+      } @else {
+        <ol class="ev-tl">
+          @for (e of shown; track e.id) {
+            <li [ngClass]="e.level">
+              <span class="ev-dot"><i class="pi" [ngClass]="icon(e)"></i></span>
+              <div class="ev-body">
+                <div class="ev-msg">{{ e.message }}</div>
+                <div class="ev-meta"><span>{{ when(e) }}</span>@if (rel(e)) { <span>&middot; {{ rel(e) }}</span> }<span class="ev-lv">{{ levelLabel(e) }}</span></div>
+              </div>
+            </li>
+          }
+        </ol>
+      }
+    </div>
   }
 </div>
