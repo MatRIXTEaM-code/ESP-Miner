@@ -8,66 +8,58 @@
       Publishes the miner's readings to your MQTT broker (for example the one in Home Assistant). The miner only sends data out, it never acts on messages it receives.
     </p>
 
-    <div class="field grid p-fluid">
-      <label class="col-12 mb-2 md:col-2 md:mb-0">Enabled</label>
-      <div class="col-12 md:col-10">
+    <div class="mb-3">
+      <label class="flex items-center gap-2">
         <input type="checkbox" [(ngModel)]="enabled" name="mqttEnabled" />
+        <span>Enable MQTT</span>
         @if (info && enabled && info.enabled) {
           <span class="ml-3" [class.text-green-500]="info.connected" [class.text-orange-500]="!info.connected">
             {{ info.connected ? 'Connected to broker' : 'Not connected' }}
           </span>
         }
-      </div>
+      </label>
     </div>
 
-    <div class="field grid p-fluid">
-      <label class="col-12 mb-2 md:col-2 md:mb-0">Broker address</label>
-      <div class="col-12 md:col-10">
-        <input class="input-text w-full" type="text" [(ngModel)]="uri" name="mqttUri" placeholder="mqtt://192.168.0.10:1883" maxlength="128" />
-      </div>
+    <div class="mb-3">
+      <label class="block mb-1" for="mqttUri">Broker address</label>
+      <input id="mqttUri" class="input-text w-full" type="text" [(ngModel)]="uri" name="mqttUri" placeholder="mqtt://192.168.0.10:1883" maxlength="128" />
     </div>
 
-    <div class="field grid p-fluid">
-      <label class="col-12 mb-2 md:col-2 md:mb-0">User name</label>
-      <div class="col-12 md:col-10">
-        <input class="input-text w-full" type="text" [(ngModel)]="user" name="mqttUser" autocomplete="off" maxlength="63" />
-      </div>
+    <div class="mb-3">
+      <label class="block mb-1" for="mqttUser">User name</label>
+      <input id="mqttUser" class="input-text w-full" type="text" [(ngModel)]="user" name="mqttUser" autocomplete="off" maxlength="63" />
     </div>
 
-    <div class="field grid p-fluid">
-      <label class="col-12 mb-2 md:col-2 md:mb-0">Password</label>
-      <div class="col-12 md:col-10">
-        <input class="input-text w-full" type="password" [(ngModel)]="password" name="mqttPass" autocomplete="new-password" maxlength="95"
-               [placeholder]="info?.hasPassword ? 'saved (leave empty to keep)' : ''" [disabled]="clearPassword" />
-        @if (info?.hasPassword) {
-          <label class="block mt-2"><input type="checkbox" [(ngModel)]="clearPassword" name="mqttClear" /> Remove the saved password</label>
-        }
-      </div>
+    <div class="mb-3">
+      <label class="block mb-1" for="mqttPass">Password</label>
+      <input id="mqttPass" class="input-text w-full" type="password" [(ngModel)]="password" name="mqttPass" autocomplete="new-password" maxlength="95"
+             [placeholder]="info?.hasPassword ? 'saved (leave empty to keep)' : ''" [disabled]="clearPassword" />
+      @if (info?.hasPassword) {
+        <label class="flex items-center gap-2 mt-2">
+          <input type="checkbox" [(ngModel)]="clearPassword" name="mqttClear" />
+          <span>Remove the saved password</span>
+        </label>
+      }
     </div>
 
-    <div class="field grid p-fluid">
-      <label class="col-12 mb-2 md:col-2 md:mb-0">Topic</label>
-      <div class="col-12 md:col-10">
-        <input class="input-text w-full" type="text" [(ngModel)]="topic" name="mqttTopic" placeholder="leave empty for bitaxe/hostname" maxlength="79" />
-        @if (info) {
-          <small class="block mt-1 text-secondary">In use: {{ info.baseTopic }}/state</small>
-        }
-      </div>
+    <div class="mb-3">
+      <label class="block mb-1" for="mqttTopic">Topic</label>
+      <input id="mqttTopic" class="input-text w-full" type="text" [(ngModel)]="topic" name="mqttTopic" placeholder="leave empty for bitaxe/hostname" maxlength="79" />
+      @if (info) {
+        <small class="block mt-1 text-secondary">In use: {{ info.baseTopic }}/state</small>
+      }
     </div>
 
-    <div class="field grid p-fluid">
-      <label class="col-12 mb-2 md:col-2 md:mb-0">Send every (seconds)</label>
-      <div class="col-12 md:col-10">
-        <input class="input-text md:w-32" type="number" [(ngModel)]="seconds" name="mqttSeconds" min="5" max="3600" />
-      </div>
+    <div class="mb-3">
+      <label class="block mb-1" for="mqttSeconds">Send every (seconds)</label>
+      <input id="mqttSeconds" class="input-text md:w-32" type="number" [(ngModel)]="seconds" name="mqttSeconds" min="5" max="3600" />
     </div>
 
-    <div class="field grid p-fluid">
-      <label class="col-12 mb-2 md:col-2 md:mb-0">Home Assistant</label>
-      <div class="col-12 md:col-10">
+    <div class="mb-4">
+      <label class="flex items-center gap-2">
         <input type="checkbox" [(ngModel)]="homeAssistant" name="mqttHa" />
-        <span class="ml-2">Create the sensors in Home Assistant automatically</span>
-      </div>
+        <span>Create the sensors in Home Assistant automatically</span>
+      </label>
     </div>
 
     <button class="btn" type="button" (click)="save()" [disabled]="busy">Save MQTT settings</button>
