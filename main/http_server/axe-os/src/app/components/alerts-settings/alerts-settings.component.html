@@ -1,0 +1,78 @@
+<div class="card">
+  <h2>Alerts</h2>
+
+  @if (loading) {
+    <p>Loading...</p>
+  } @else {
+    <p class="mt-0">
+      Sends important events (overheating, pool down, fan stopped, efficiency getting worse, restarts) to a Discord or Slack channel, or any web address that accepts a JSON message. Save the address first, then press Send test alert.
+    </p>
+
+    <div class="mb-3">
+      <label class="flex items-center gap-2">
+        <input type="checkbox" [(ngModel)]="enabled" name="alertEnabled" />
+        <span>Send alerts</span>
+      </label>
+    </div>
+
+    <div class="mb-3">
+      <label class="block mb-1" for="alertUrl">Webhook address</label>
+      <input id="alertUrl" class="input-text w-full" type="password" [(ngModel)]="url" name="alertUrl" autocomplete="off" maxlength="255"
+             [placeholder]="info?.hasUrl ? 'saved for ' + info?.urlHost + ' (leave empty to keep)' : 'https://discord.com/api/webhooks/...'" [disabled]="clearUrl" />
+      <small class="block mt-1 text-secondary">The address contains a secret, so it is never shown again after saving.</small>
+      @if (info?.hasUrl) {
+        <label class="flex items-center gap-2 mt-2">
+          <input type="checkbox" [(ngModel)]="clearUrl" name="alertClear" />
+          <span>Remove the saved address (this also turns alerts off)</span>
+        </label>
+      }
+    </div>
+
+    <div class="mb-3">
+      <label class="block mb-1" for="alertMode">What to send</label>
+      <select id="alertMode" class="input-text w-full" [(ngModel)]="mode" name="alertMode">
+        <option [ngValue]="1">Warnings, errors, and restarts or recoveries</option>
+        <option [ngValue]="2">Errors only</option>
+      </select>
+    </div>
+
+    <div class="mb-3">
+      <label class="flex items-center gap-2">
+        <input type="checkbox" [(ngModel)]="quietEnabled" name="alertQuiet" />
+        <span>Quiet hours: hold back warnings, still send errors</span>
+      </label>
+    </div>
+
+    @if (quietEnabled) {
+      <div class="mb-3">
+        <label class="block mb-1" for="alertQs">From</label>
+        <input id="alertQs" class="input-text md:w-40" type="time" [(ngModel)]="quietStart" name="alertQs" />
+      </div>
+      <div class="mb-3">
+        <label class="block mb-1" for="alertQe">Until</label>
+        <input id="alertQe" class="input-text md:w-40" type="time" [(ngModel)]="quietEnd" name="alertQe" />
+      </div>
+      <div class="mb-3">
+        <label class="block mb-1" for="alertTz">Time zone</label>
+        <select id="alertTz" class="input-text w-full" [(ngModel)]="timezone" name="alertTz">
+          @for (z of zones; track z.value) {
+            <option [value]="z.value">{{ z.label }}</option>
+          }
+        </select>
+        <small class="block mt-1 text-secondary">When quiet hours end, you get one message saying how many were held back.</small>
+      </div>
+    }
+
+    @if (info?.everSent) {
+      <p class="mt-0" [class.text-green-500]="info!.lastStatus >= 200 && info!.lastStatus < 300" [class.text-orange-500]="!(info!.lastStatus >= 200 && info!.lastStatus < 300)">
+        Last message: {{ info!.lastStatus >= 200 && info!.lastStatus < 300 ? 'delivered' : (info!.lastStatus === 0 ? 'could not connect' : 'error ' + info!.lastStatus) }},
+        {{ info!.lastSecondsAgo }} s ago
+      </p>
+    }
+
+    <div class="flex gap-2 flex-wrap">
+      <button class="btn" type="button" (click)="save()" [disabled]="busy">Save alert settings</button>
+      <button class="btn" type="button" (click)="test()" [disabled]="busy || !info?.hasUrl">Send test alert</button>
+    </div>
+  }
+</div>

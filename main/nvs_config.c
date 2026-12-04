@@ -146,6 +146,14 @@ static Settings settings[NVS_CONFIG_COUNT] = {
 
     // SHA-256 of the last firmware file uploaded through the web page (written once per upload; no rest_name)
     [NVS_CONFIG_LAST_FW_SHA256]                        = {.nvs_key_name = "last_fw_sha",     .type = TYPE_STR,   .default_value = {.str = ""}},
+    // Alerts. No rest_name on purpose: handled by /api/alerts, so the web address (it holds a secret token) is never sent back.
+    [NVS_CONFIG_ALERT_ENABLED]                         = {.nvs_key_name = "alert_enabled",   .type = TYPE_BOOL},
+    [NVS_CONFIG_ALERT_URL]                             = {.nvs_key_name = "alert_url",       .type = TYPE_STR,   .default_value = {.str = ""}},
+    [NVS_CONFIG_ALERT_MODE]                            = {.nvs_key_name = "alert_mode",      .type = TYPE_U16,   .default_value = {.u16 = 1}},
+    [NVS_CONFIG_ALERT_QUIET]                           = {.nvs_key_name = "alert_quiet",     .type = TYPE_BOOL},
+    [NVS_CONFIG_ALERT_QSTART]                          = {.nvs_key_name = "alert_qstart",    .type = TYPE_U16,   .default_value = {.u16 = 1380}},
+    [NVS_CONFIG_ALERT_QEND]                            = {.nvs_key_name = "alert_qend",      .type = TYPE_U16,   .default_value = {.u16 = 420}},
+    [NVS_CONFIG_ALERT_TZ]                              = {.nvs_key_name = "alert_tz",        .type = TYPE_STR,   .default_value = {.str = "GMT0BST,M3.5.0/1,M10.5.0/10"}},
 };
 
 Settings *nvs_config_get_settings(NvsConfigKey key)

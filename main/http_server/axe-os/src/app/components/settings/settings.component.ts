@@ -5,12 +5,13 @@ import { Observable } from 'rxjs';
 import { EditComponent } from '../edit/edit.component';
 import { OtpSettingsComponent } from '../otp-settings/otp-settings.component';
 import { MqttSettingsComponent } from '../mqtt-settings/mqtt-settings.component';
+import { AlertsSettingsComponent } from '../alerts-settings/alerts-settings.component';
 
 @Component({
     selector: 'app-settings',
     templateUrl: './settings.component.html',
     standalone: true,
-    imports: [CommonModule, EditComponent, OtpSettingsComponent, MqttSettingsComponent]
+    imports: [CommonModule, EditComponent, OtpSettingsComponent, MqttSettingsComponent, AlertsSettingsComponent]
 })
 export class SettingsComponent implements AfterViewInit {
   form$!: Observable<FormGroup | null>;

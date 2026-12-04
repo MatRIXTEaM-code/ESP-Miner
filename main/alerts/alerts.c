@@ -1,0 +1,243 @@
+#include "alerts.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+#include "cJSON.h"
+#include "esp_crt_bundle.h"
+#include "esp_http_client.h"
+#include "esp_log.h"
+#include "esp_timer.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
+#include "freertos/task.h"
+
+#include "alert_rules.h"
+#include "events/event_log.h"
+#include "global_state.h"
+#include "nvs_config.h"
+
+static const char *TAG = "alerts";
+
+#define POLL_MS 5000
+#define BATCH 16
+#define CLOCK_VALID_AFTER 1735689600
+#define SEND_GAP_MS 1500   /* stay under chat services' rate limits */
+#define MAX_PER_POLL 6     /* a burst is folded into one summary message */
+
+static GlobalState *s_gs;
+static SemaphoreHandle_t s_send_lock;
+static volatile int s_last_status = 0;
+static volatile int64_t s_last_send_us = 0;
+static volatile bool s_ever_sent = false;
+
+void alerts_last_result(int *status, long *seconds_ago, bool *ever_sent)
+{
+    if (status) { *status = s_last_status; }
+    if (seconds_ago) {
+        *seconds_ago = s_ever_sent ? (long) ((esp_timer_get_time() - s_last_send_us) / 1000000) : -1;
+    }
+    if (ever_sent) { *ever_sent = s_ever_sent; }
+}
+
+void alerts_apply_timezone(void)
+{
+    char *tz = nvs_config_get_string(NVS_CONFIG_ALERT_TZ);
+    setenv("TZ", (tz && tz[0]) ? tz : "UTC0", 1);
+    tzset();
+    free(tz);
+}
+
+static bool url_is_discord(const char *u) { return strstr(u, "discord.com/api/webhooks") || strstr(u, "discordapp.com/api/webhooks"); }
+static bool url_is_slack(const char *u)   { return strstr(u, "hooks.slack.com/"); }
+
+/* Returns the HTTP status, or 0 when the request could not be made. */
+static int post_text(const char *url, const char *level, const char *text)
+{
+    char *host = nvs_config_get_string(NVS_CONFIG_HOSTNAME);
+    char line[256];
+    snprintf(line, sizeof(line), "%s: %s", (host && host[0]) ? host : "Bitaxe", text);
+
+    cJSON *j = cJSON_CreateObject();
+    if (!j) {
+        free(host);
+        return 0;
+    }
+    if (url_is_discord(url)) {
+        cJSON_AddStringToObject(j, "content", line);
+    } else if (url_is_slack(url)) {
+        cJSON_AddStringToObject(j, "text", line);
+    } else {
+        /* generic: carries both common names plus plain fields for scripts and automation tools */
+        cJSON_AddStringToObject(j, "text", line);
+        cJSON_AddStringToObject(j, "content", line);
+        cJSON_AddStringToObject(j, "miner", (host && host[0]) ? host : "Bitaxe");
+        cJSON_AddStringToObject(j, "level", level);
+        cJSON_AddStringToObject(j, "message", text);
+    }
+    char *body = cJSON_PrintUnformatted(j);
+    cJSON_Delete(j);
+    free(host);
+    if (!body) {
+        return 0;
+    }
+
+    esp_http_client_config_t cfg = {
+        .url = url,
+        .method = HTTP_METHOD_POST,
+        .timeout_ms = 8000,
+        .crt_bundle_attach = esp_crt_bundle_attach,
+        .buffer_size = 1024,
+        .buffer_size_tx = 1024,
+    };
+    int status = 0;
+    esp_http_client_handle_t c = esp_http_client_init(&cfg);
+    if (c) {
+        esp_http_client_set_header(c, "Content-Type", "application/json");
+        esp_http_client_set_post_field(c, body, (int) strlen(body));
+        if (esp_http_client_perform(c) == ESP_OK) {
+            status = esp_http_client_get_status_code(c);
+        }
+        esp_http_client_cleanup(c);
+    }
+    free(body);
+    return status;
+}
+
+static bool send_now(const char *level, const char *text, int *status_out)
+{
+    char *url = nvs_config_get_string(NVS_CONFIG_ALERT_URL);
+    int status = 0;
+    if (url && url[0] && s_send_lock && xSemaphoreTake(s_send_lock, pdMS_TO_TICKS(15000)) == pdTRUE) {
+        status = post_text(url, level, text);
+        s_last_status = status;
+        s_last_send_us = esp_timer_get_time();
+        s_ever_sent = true;
+        xSemaphoreGive(s_send_lock);
+    }
+    free(url);
+    if (status_out) { *status_out = status; }
+    bool ok = status >= 200 && status < 300;
+    if (!ok) {
+        ESP_LOGW(TAG, "alert not delivered (status %d)", status);
+    }
+    return ok;
+}
+
+bool alerts_send_test(int *status_out)
+{
+    return send_now("info", "Test alert. If you can read this, alerts work.", status_out);
+}
+
+static const char *level_name(uint8_t l) { return l == EVENT_ERROR ? "error" : l == EVENT_WARN ? "warning" : "info"; }
+
+static bool now_in_quiet(void)
+{
+    if (!nvs_config_get_bool(NVS_CONFIG_ALERT_QUIET)) {
+        return false;
+    }
+    time_t t = time(NULL);
+    if (t < CLOCK_VALID_AFTER) {
+        return false; /* clock not set: never hide alerts because of a guess */
+    }
+    struct tm lt;
+    localtime_r(&t, &lt);
+    return alert_rule_in_quiet(lt.tm_hour * 60 + lt.tm_min,
+                               nvs_config_get_u16(NVS_CONFIG_ALERT_QSTART),
+                               nvs_config_get_u16(NVS_CONFIG_ALERT_QEND));
+}
+
+static void alerts_task(void *arg)
+{
+    uint32_t last_id = 0;
+    uint32_t newest = 0;
+    int held = 0;
+    char held_first[EVENT_MSG_MAX] = "";
+    bool was_quiet = false;
+    static event_entry_t buf[BATCH];
+
+    /* start after whatever is already in the log, so a restart does not replay old events */
+    event_log_read(0xFFFFFFFFu, buf, 1, &newest);
+    last_id = newest;
+    bool boot_pending = true;
+
+    for (;;) {
+        vTaskDelay(pdMS_TO_TICKS(POLL_MS));
+
+        if (!nvs_config_get_bool(NVS_CONFIG_ALERT_ENABLED)) {
+            event_log_read(0xFFFFFFFFu, buf, 1, &newest);
+            last_id = newest;     /* while off, skip events instead of queueing them up */
+            boot_pending = false;
+            held = 0;
+            continue;
+        }
+
+        int mode = nvs_config_get_u16(NVS_CONFIG_ALERT_MODE) == 2 ? 2 : 1;
+        bool quiet = now_in_quiet();
+
+        /* the boot event is logged before this task starts, so look for it once */
+        if (boot_pending) {
+            boot_pending = false;
+            size_t n = event_log_read(0, buf, BATCH, &newest);
+            for (size_t i = 0; i < n; i++) {
+                if (strncmp(buf[i].msg, "Miner started", 13) == 0 && !quiet) {
+                    send_now("info", buf[i].msg, NULL);
+                    break;
+                }
+            }
+            if (newest > last_id) { last_id = newest; }
+        }
+
+        if (was_quiet && !quiet && held > 0) {
+            char s[200];
+            snprintf(s, sizeof(s), "Quiet hours ended. %d alert%s held back overnight; the first was: %s",
+                     held, held == 1 ? " was" : "s were", held_first);
+            send_now("info", s, NULL);
+            held = 0;
+            held_first[0] = '\0';
+        }
+        was_quiet = quiet;
+
+        size_t n;
+        int sent = 0, folded = 0;
+        while ((n = event_log_read(last_id, buf, BATCH, &newest)) > 0) {
+            for (size_t i = 0; i < n; i++) {
+                last_id = buf[i].id;
+                if (!alert_rule_wanted((event_level_t) buf[i].level, buf[i].msg, mode)) {
+                    continue;
+                }
+                if (quiet && !alert_rule_urgent((event_level_t) buf[i].level)) {
+                    if (held == 0) { strlcpy(held_first, buf[i].msg, sizeof(held_first)); }
+                    held++;
+                    continue;
+                }
+                if (sent >= MAX_PER_POLL) {
+                    folded++;
+                    continue;
+                }
+                send_now(level_name(buf[i].level), buf[i].msg, NULL);
+                sent++;
+                vTaskDelay(pdMS_TO_TICKS(SEND_GAP_MS));
+            }
+        }
+        if (folded > 0) {
+            char s[96];
+            snprintf(s, sizeof(s), "%d more events happened. See the Events page.", folded);
+            send_now("info", s, NULL);
+        }
+    }
+}
+
+void alerts_start(GlobalState *global_state)
+{
+    s_gs = global_state;
+    (void) s_gs;
+    s_send_lock = xSemaphoreCreateMutex();
+    alerts_apply_timezone();
+    /* 6 KB: TLS handshakes need stack */
+    if (xTaskCreate(alerts_task, "alerts", 6144, NULL, 3, NULL) != pdPASS) {
+        ESP_LOGE(TAG, "could not start alerts task");
+    }
+}

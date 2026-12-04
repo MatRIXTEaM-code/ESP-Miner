@@ -33,6 +33,7 @@
 #include "otp/otp.h"
 #include "mqtt/mqtt_pub.h"
 #include "events/event_monitor.h"
+#include "alerts/alerts.h"
 
 static GlobalState GLOBAL_STATE;
 
@@ -189,6 +190,9 @@ void app_main(void)
 
         // optional MQTT publisher (off unless enabled in Settings)
         mqtt_pub_start(&GLOBAL_STATE);
+
+        // optional alerts to a web address (off unless enabled in Settings)
+        alerts_start(&GLOBAL_STATE);
     }
 
     // Pre-cache partition descriptions and space usage percentage
