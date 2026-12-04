@@ -32,6 +32,7 @@
 #include "esp_ota_ops.h"
 #include "otp/otp.h"
 #include "mqtt/mqtt_pub.h"
+#include "events/event_monitor.h"
 
 static GlobalState GLOBAL_STATE;
 
@@ -179,6 +180,9 @@ void app_main(void)
     if (!GLOBAL_STATE.SELF_TEST_MODULE.is_active) {
         // load the TOTP login state before the API accepts requests
         otp_init();
+
+        // event log + watchers (RAM only)
+        event_monitor_start(&GLOBAL_STATE);
 
         // start the API for AxeOS
         start_rest_server(&GLOBAL_STATE);

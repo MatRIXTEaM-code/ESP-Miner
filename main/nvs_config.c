@@ -143,6 +143,9 @@ static Settings settings[NVS_CONFIG_COUNT] = {
     [NVS_CONFIG_MQTT_TOPIC]                            = {.nvs_key_name = "mqtt_topic",      .type = TYPE_STR,   .default_value = {.str = ""}},
     [NVS_CONFIG_MQTT_SECONDS]                          = {.nvs_key_name = "mqtt_secs",       .type = TYPE_U16,   .default_value = {.u16 = 30}},
     [NVS_CONFIG_MQTT_HA]                               = {.nvs_key_name = "mqtt_ha",         .type = TYPE_BOOL,  .default_value = {.b = true}},
+
+    // SHA-256 of the last firmware file uploaded through the web page (written once per upload; no rest_name)
+    [NVS_CONFIG_LAST_FW_SHA256]                        = {.nvs_key_name = "last_fw_sha",     .type = TYPE_STR,   .default_value = {.str = ""}},
 };
 
 Settings *nvs_config_get_settings(NvsConfigKey key)

@@ -35,6 +35,10 @@
 #include "theme_api.h"
 #include "otp_api.h"
 #include "mqtt_api.h"
+#include "events_api.h"
+#include "events/event_log.h"
+#include "events/event_monitor.h"
+#include "events/fw_hash.h"
 #include "otp/otp.h"
 #include "axe-os/api/system/asic_settings.h"
 #include "display.h"
@@ -1045,6 +1049,8 @@ static esp_err_t PATCH_update_settings(httpd_req_t * req)
     if (otp_guard(req) != ESP_OK) {
         return ESP_OK;
     }
+    event_log_add(EVENT_INFO, "Settings changed from the web page");
+    event_monitor_reset_baseline();
 
     // Set CORS headers
     if (set_cors_headers(req) != ESP_OK) {
@@ -1170,6 +1176,7 @@ static esp_err_t POST_restart(httpd_req_t * req)
     if (otp_guard(req) != ESP_OK) {
         return ESP_OK;
     }
+    event_log_add(EVENT_INFO, "Restart requested from the web page");
 
     // Set CORS headers
     if (set_cors_headers(req) != ESP_OK) {
@@ -1248,6 +1255,7 @@ static esp_err_t PUT_system_pool(httpd_req_t *req)
     if (otp_guard(req) != ESP_OK) {
         return ESP_OK;
     }
+    event_log_add(EVENT_INFO, "Pool settings changed");
 
     if (set_cors_headers(req) != ESP_OK) {
         httpd_resp_send_500(req);
@@ -1306,6 +1314,7 @@ static esp_err_t DELETE_system_pool(httpd_req_t *req)
     if (otp_guard(req) != ESP_OK) {
         return ESP_OK;
     }
+    event_log_add(EVENT_INFO, "Pool removed");
 
     if (set_cors_headers(req) != ESP_OK) {
         httpd_resp_send_500(req);
@@ -1454,6 +1463,7 @@ static esp_err_t POST_system_boot(httpd_req_t *req)
     if (otp_guard(req) != ESP_OK) {
         return ESP_OK;
     }
+    event_log_add(EVENT_INFO, "Boot into the other firmware requested");
 
     // Set CORS headers
     if (set_cors_headers(req) != ESP_OK) {
@@ -1695,6 +1705,7 @@ esp_err_t POST_WWW_update(httpd_req_t * req)
     if (otp_guard(req) != ESP_OK) {
         return ESP_OK;
     }
+    event_log_add(EVENT_INFO, "Web page (www.bin) upload started");
 
     wifi_mode_t mode;
     esp_wifi_get_mode(&mode);
@@ -1805,6 +1816,9 @@ esp_err_t POST_OTA_update(httpd_req_t * req)
     const esp_partition_t * ota_partition = esp_ota_get_next_update_partition(NULL);
     ESP_ERROR_CHECK(esp_ota_begin(ota_partition, OTA_SIZE_UNKNOWN, &ota_handle));
 
+    event_log_add(EVENT_INFO, "Firmware upload started (%d bytes)", (int) req->content_len);
+    fw_hash_t *fw_hash = fw_hash_begin();
+
     int chunks = 0;
     while (remaining > 0) {
         int recv_len = httpd_req_recv(req, buf, MIN(remaining, sizeof(buf)));
@@ -1815,6 +1829,8 @@ esp_err_t POST_OTA_update(httpd_req_t * req)
 
             // Serious Error: Abort OTA
         } else if (recv_len <= 0) {
+            fw_hash_abort(fw_hash);
+            event_log_add(EVENT_ERROR, "Firmware upload failed: connection error");
             snprintf(GLOBAL_STATE->SYSTEM_MODULE.firmware_update_status, 20, "Protocol Error");
             HTTP_send_json_error(req, "500 Internal Server Error", "Protocol Error");
             return ESP_FAIL;
@@ -1823,10 +1839,14 @@ esp_err_t POST_OTA_update(httpd_req_t * req)
         // Successful Upload: Flash firmware chunk
         if (esp_ota_write(ota_handle, (const void *) buf, recv_len) != ESP_OK) {
             esp_ota_abort(ota_handle);
+            fw_hash_abort(fw_hash);
+            event_log_add(EVENT_ERROR, "Firmware upload failed: could not write to flash");
             snprintf(GLOBAL_STATE->SYSTEM_MODULE.firmware_update_status, 20, "Write Error");
             HTTP_send_json_error(req, "500 Internal Server Error", "Write Error");
             return ESP_FAIL;
         }
+
+        fw_hash_update(fw_hash, buf, recv_len);
 
         uint8_t percentage = 100 - ((remaining * 100 / req->content_len));
 
@@ -1841,12 +1861,19 @@ esp_err_t POST_OTA_update(httpd_req_t * req)
     }
 
     // Validate and switch to new OTA image and reboot
+    char fw_sha[65];
+    bool have_sha = fw_hash_finish_hex(fw_hash, fw_sha, sizeof(fw_sha));
     if (esp_ota_end(ota_handle) != ESP_OK || esp_ota_set_boot_partition(ota_partition) != ESP_OK) {
+        event_log_add(EVENT_ERROR, "Firmware refused: not a valid firmware image (nothing was changed)");
         snprintf(GLOBAL_STATE->SYSTEM_MODULE.firmware_update_status, 20, "Validation Error");
         HTTP_send_json_error(req, "500 Internal Server Error", "Validation / Activation Error");
         return ESP_OK;
     }
 
+    event_log_add(EVENT_INFO, "Firmware OK, SHA-256 %s", have_sha ? fw_sha : "(not available)");
+    if (have_sha) {
+        nvs_config_set_string(NVS_CONFIG_LAST_FW_SHA256, fw_sha); /* the log is RAM only, so keep this one across the reboot */
+    }
     snprintf(GLOBAL_STATE->SYSTEM_MODULE.firmware_update_status, 20, "Rebooting...");
 
     // Reset custom WWW so the newly flashed firmware defaults to its matching embedded Web UI
@@ -1926,6 +1953,9 @@ esp_err_t start_rest_server(GlobalState * global_state)
 
     // Register MQTT settings endpoints
     ESP_ERROR_CHECK(register_mqtt_api_endpoints(server, rest_context));
+
+    // Register event log endpoint
+    ESP_ERROR_CHECK(register_events_api_endpoints(server, rest_context));
 
     /* URI handler for fetching system info */
     httpd_uri_t system_info_get_uri = {

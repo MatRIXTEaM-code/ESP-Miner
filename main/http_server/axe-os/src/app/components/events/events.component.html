@@ -1,0 +1,45 @@
+<div class="card">
+  <div class="flex justify-between flex-col md:items-center md:flex-row mb-3 gap-3">
+    <h2 class="mb-0">Events</h2>
+    <label class="flex items-center gap-2 cursor-pointer">
+      <input type="checkbox" [checked]="onlyProblems" (change)="onlyProblems = !onlyProblems" />
+      <span>Show warnings and errors only</span>
+    </label>
+  </div>
+
+  <p class="mt-0 text-secondary">
+    What the miner did and anything odd it noticed. The list is kept in memory, so it starts empty after every restart.
+  </p>
+
+  @if (!loaded) {
+    <p>Loading...</p>
+  } @else {
+    @if (failed) {
+      <p class="text-orange-500">Could not reach the miner. Trying again...</p>
+    }
+    @if (shown.length === 0) {
+      <p>Nothing to show yet.</p>
+    } @else {
+      <div class="overflow-x-auto">
+        <table class="w-full" style="border-collapse: collapse;">
+          <thead>
+            <tr class="text-left text-secondary">
+              <th class="py-2 pr-4">When</th>
+              <th class="py-2 pr-4">Level</th>
+              <th class="py-2">Event</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (e of shown; track e.id) {
+              <tr style="border-top: 1px solid var(--surface-border);">
+                <td class="py-2 pr-4 whitespace-nowrap">{{ when(e) }}</td>
+                <td class="py-2 pr-4 whitespace-nowrap font-medium" [ngClass]="levelClass(e)">{{ levelLabel(e) }}</td>
+                <td class="py-2" style="word-break: break-word;">{{ e.message }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  }
+</div>

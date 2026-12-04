@@ -10,6 +10,7 @@
 #include "global_state.h"
 #include "http_server.h"
 #include "otp/otp.h"
+#include "events/event_log.h"
 
 static const char *TAG = "otp_api";
 
@@ -94,6 +95,7 @@ esp_err_t otp_guard(httpd_req_t *req)
      * an unauthenticated UI poll cannot lock the owner out. */
     if (presented) {
         otp_rate_record_failure();
+        event_log_add(EVENT_WARN, "Request refused: wrong or expired OTP code");
     }
     send_error(req, "401 Unauthorized", "OTP required", true);
     return ESP_FAIL;
@@ -206,6 +208,7 @@ static esp_err_t PATCH_otp(httpd_req_t *req)
     if (!root) {
         return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Memory allocation failed");
     }
+    event_log_add(EVENT_INFO, otp_is_enabled() ? "OTP login turned on" : "OTP login turned off");
     cJSON_AddBoolToObject(root, "enabled", otp_is_enabled());
     return send_json(req, "200 OK", root);
 }
@@ -233,6 +236,7 @@ static esp_err_t POST_otp_session(httpd_req_t *req)
     }
     if (!otp_validate_totp(code)) {
         otp_rate_record_failure();
+        event_log_add(EVENT_WARN, "Sign-in refused: wrong OTP code");
         return send_error(req, "401 Unauthorized", "Invalid code", true);
     }
 
@@ -246,6 +250,7 @@ static esp_err_t POST_otp_session(httpd_req_t *req)
     if (!root) {
         return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Memory allocation failed");
     }
+    event_log_add(EVENT_INFO, "Signed in with OTP");
     cJSON_AddStringToObject(root, "token", token);
     cJSON_AddNumberToObject(root, "ttlSeconds", ttl);
     cJSON_AddNumberToObject(root, "expiresAt", (double) time(NULL) + ttl);

@@ -3,6 +3,7 @@ import { RouterModule, Routes } from '@angular/router';
 
 import { HomeComponent } from './components/home/home.component';
 import { LogsComponent } from './components/logs/logs.component';
+import { EventsComponent } from './components/events/events.component';
 import { SystemComponent } from './components/system/system.component';
 import { UpdateComponent } from './components/update/update.component';
 import { SettingsComponent } from './components/settings/settings.component';
@@ -42,6 +43,11 @@ const routes: Routes = [
         path: 'logs',
         component: LogsComponent,
         title: `${TITLE_PREFIX} Logs`,
+      },
+      {
+        path: 'events',
+        component: EventsComponent,
+        title: `${TITLE_PREFIX} Events`,
       },
       {
         path: 'system',
