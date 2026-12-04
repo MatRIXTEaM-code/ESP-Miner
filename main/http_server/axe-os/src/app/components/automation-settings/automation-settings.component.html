@@ -1,0 +1,81 @@
+<div class="card">
+  <h2>Automation</h2>
+
+  @if (loading) {
+    <p>Loading...</p>
+  } @else {
+    <p class="mt-0">
+      Optional helpers. All are off until you switch them on. They only ever lower the frequency or voltage, or restart the miner. They never raise anything above what you set yourself.
+    </p>
+
+    <h3>Restart if it stops finding shares</h3>
+    <div class="mb-3">
+      <label class="flex items-center gap-2">
+        <input type="checkbox" [(ngModel)]="hangEnabled" name="autoHang" />
+        <span>Restart automatically when no share is accepted for a while</span>
+      </label>
+    </div>
+    @if (hangEnabled) {
+      <div class="mb-3">
+        <label class="block mb-1" for="autoHangMin">Minutes without a share</label>
+        <input id="autoHangMin" class="input-text md:w-40" type="number" min="5" max="240" [(ngModel)]="hangMinutes" name="autoHangMin" />
+        <small class="block mt-1 text-secondary">Only counts while the miner is connected and not paused. An error is written to the Events page before it restarts.</small>
+      </div>
+    }
+
+    <h3>Eco window</h3>
+    <div class="mb-3">
+      <label class="flex items-center gap-2">
+        <input type="checkbox" [(ngModel)]="ecoEnabled" name="autoEco" />
+        <span>Run at lower settings during a daily time window</span>
+      </label>
+    </div>
+    @if (ecoEnabled || ecoFrequency > 0 || ecoVoltage > 0) {
+      <div class="mb-3">
+        <label class="block mb-1" for="autoEcoFreq">Eco frequency (MHz, 0 = leave as it is)</label>
+        <input id="autoEcoFreq" class="input-text md:w-40" type="number" min="0" max="1200" [(ngModel)]="ecoFrequency" name="autoEcoFreq" />
+      </div>
+      <div class="mb-3">
+        <label class="block mb-1" for="autoEcoVolt">Eco core voltage (mV, 0 = leave as it is)</label>
+        <input id="autoEcoVolt" class="input-text md:w-40" type="number" min="0" max="1500" [(ngModel)]="ecoVoltage" name="autoEcoVolt" />
+      </div>
+      <div class="mb-3">
+        <label class="block mb-1" for="autoEcoS">From</label>
+        <input id="autoEcoS" class="input-text md:w-40" type="time" [(ngModel)]="ecoStart" name="autoEcoS" />
+      </div>
+      <div class="mb-3">
+        <label class="block mb-1" for="autoEcoE">Until</label>
+        <input id="autoEcoE" class="input-text md:w-40" type="time" [(ngModel)]="ecoEnd" name="autoEcoE" />
+        <small class="block mt-1 text-secondary">Uses the time zone chosen under Alerts. Values higher than your normal ones are ignored. Your normal values come back when the window ends.</small>
+      </div>
+      @if (info && !info.clockValid) {
+        <p class="text-orange-500 mt-0">The miner has not got the time from the internet yet, so the window cannot start.</p>
+      }
+    }
+    @if (info?.ecoActive) {
+      <p class="mt-0 text-green-500">The eco window is active now.</p>
+    }
+
+    <h3>Thermal governor</h3>
+    <div class="mb-3">
+      <label class="flex items-center gap-2">
+        <input type="checkbox" [(ngModel)]="govEnabled" name="autoGov" />
+        <span>Lower the frequency a little when the chip gets too hot</span>
+      </label>
+    </div>
+    @if (govEnabled) {
+      <div class="mb-3">
+        <label class="block mb-1" for="autoGovTemp">Chip temperature limit (&deg;C)</label>
+        <input id="autoGovTemp" class="input-text md:w-40" type="number" min="55" max="80" [(ngModel)]="govTemp" name="autoGovTemp" />
+        <small class="block mt-1 text-secondary">Steps down 25 MHz at a time (never below 60% of your setting). Steps back up once it is 6 &deg;C below the limit. Paused while the eco window is active.</small>
+      </div>
+    }
+    @if (info?.govActive) {
+      <p class="mt-0 text-orange-500">The governor has lowered the frequency right now.</p>
+    }
+
+    <div class="flex gap-2 flex-wrap">
+      <button class="btn" type="button" (click)="save()" [disabled]="busy">Save automation settings</button>
+    </div>
+  }
+</div>

@@ -34,6 +34,7 @@
 #include "mqtt/mqtt_pub.h"
 #include "events/event_monitor.h"
 #include "alerts/alerts.h"
+#include "automation/automation.h"
 
 static GlobalState GLOBAL_STATE;
 
@@ -193,6 +194,8 @@ void app_main(void)
 
         // optional alerts to a web address (off unless enabled in Settings)
         alerts_start(&GLOBAL_STATE);
+        // optional automation (hang recovery, eco window, thermal governor); all off unless enabled in Settings
+        automation_start(&GLOBAL_STATE);
     }
 
     // Pre-cache partition descriptions and space usage percentage

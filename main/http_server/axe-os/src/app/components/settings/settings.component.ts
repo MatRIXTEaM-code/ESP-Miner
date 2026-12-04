@@ -7,12 +7,13 @@ import { OtpSettingsComponent } from '../otp-settings/otp-settings.component';
 import { MqttSettingsComponent } from '../mqtt-settings/mqtt-settings.component';
 import { BackupSettingsComponent } from '../backup-settings/backup-settings.component';
 import { AlertsSettingsComponent } from '../alerts-settings/alerts-settings.component';
+import { AutomationSettingsComponent } from '../automation-settings/automation-settings.component';
 
 @Component({
     selector: 'app-settings',
     templateUrl: './settings.component.html',
     standalone: true,
-    imports: [CommonModule, EditComponent, OtpSettingsComponent, MqttSettingsComponent, AlertsSettingsComponent, BackupSettingsComponent]
+    imports: [CommonModule, EditComponent, OtpSettingsComponent, MqttSettingsComponent, AlertsSettingsComponent, AutomationSettingsComponent, BackupSettingsComponent]
 })
 export class SettingsComponent implements AfterViewInit {
   form$!: Observable<FormGroup | null>;

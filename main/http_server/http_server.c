@@ -36,6 +36,7 @@
 #include "otp_api.h"
 #include "mqtt_api.h"
 #include "alerts_api.h"
+#include "automation_api.h"
 #include "events_api.h"
 #include "events/event_log.h"
 #include "events/event_monitor.h"
@@ -1919,7 +1920,7 @@ esp_err_t start_rest_server(GlobalState * global_state)
     config.uri_match_fn = httpd_uri_match_wildcard;
     config.stack_size = 8192;
     config.max_open_sockets = 20;
-    config.max_uri_handlers = 48;
+    config.max_uri_handlers = 56;
     config.close_fn = websocket_close_fn;
     config.lru_purge_enable = true;
     config.keep_alive_enable = true;
@@ -1955,6 +1956,7 @@ esp_err_t start_rest_server(GlobalState * global_state)
     // Register MQTT settings endpoints
     ESP_ERROR_CHECK(register_mqtt_api_endpoints(server, rest_context));
     ESP_ERROR_CHECK(register_alerts_api_endpoints(server, rest_context));
+    ESP_ERROR_CHECK(register_automation_api_endpoints(server, rest_context));
 
     // Register event log endpoint
     ESP_ERROR_CHECK(register_events_api_endpoints(server, rest_context));
