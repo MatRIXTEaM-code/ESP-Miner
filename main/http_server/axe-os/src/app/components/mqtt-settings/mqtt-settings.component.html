@@ -55,11 +55,19 @@
       <input id="mqttSeconds" class="input-text md:w-32" type="number" [(ngModel)]="seconds" name="mqttSeconds" min="5" max="3600" />
     </div>
 
-    <div class="mb-4">
+    <div class="mb-3">
       <label class="flex items-center gap-2">
         <input type="checkbox" [(ngModel)]="homeAssistant" name="mqttHa" />
         <span>Create the sensors in Home Assistant automatically</span>
       </label>
+    </div>
+
+    <div class="mb-4">
+      <label class="flex items-center gap-2">
+        <input type="checkbox" [(ngModel)]="allowControl" name="mqttControl" />
+        <span>Let MQTT pause and resume mining (adds a Mining switch in Home Assistant)</span>
+      </label>
+      <small class="block mt-1 text-secondary">The only command the miner will accept from the broker. Anyone who can publish to {{ info?.baseTopic || 'your topic' }}/mining/set on your broker can pause it, so use a broker password.</small>
     </div>
 
     <button class="btn" type="button" (click)="save()" [disabled]="busy">Save MQTT settings</button>

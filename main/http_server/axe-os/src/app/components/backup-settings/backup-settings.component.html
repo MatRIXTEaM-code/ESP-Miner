@@ -1,0 +1,43 @@
+<div class="card">
+  <h2>Backup and restore</h2>
+  <p class="mt-0">
+    Saves your tuning, fan, display and name settings to a file on your computer, so you can put them back after an update or a reset.
+    Passwords, Wi-Fi and pool details are <b>not</b> included (the miner never gives those out), so they are never changed by a restore.
+  </p>
+  <div class="flex gap-2 flex-wrap mb-3">
+    <button class="btn" type="button" (click)="download()" [disabled]="busy">Download backup</button>
+    <label class="btn" style="cursor: pointer;">
+      Restore from file...
+      <input type="file" accept=".json,application/json" (change)="chosen($event)" style="display: none;" />
+    </label>
+  </div>
+
+  @if (message) {
+    <p class="mt-0">{{ message }}</p>
+  }
+
+  @if (pending) {
+    <div class="mb-3">
+      <b>These settings will change:</b>
+      <table class="w-full mt-2" style="border-collapse: collapse;">
+        <thead>
+          <tr class="text-left text-secondary"><th class="py-1 pr-4">Setting</th><th class="py-1 pr-4">Now</th><th class="py-1">From the file</th></tr>
+        </thead>
+        <tbody>
+          @for (c of pending.changes; track c.label) {
+            <tr style="border-top: 1px solid var(--surface-border);">
+              <td class="py-1 pr-4">{{ c.label }}</td>
+              <td class="py-1 pr-4">{{ c.now ?? '-' }}</td>
+              <td class="py-1"><b>{{ c.then }}</b></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      <p class="text-secondary mb-2">Backup made {{ pending.file.created | date:'medium' }}@if (pending.file.firmware) { on firmware {{ pending.file.firmware }} }.</p>
+      <div class="flex gap-2">
+        <button class="btn" type="button" (click)="restore()" [disabled]="busy">Restore these settings</button>
+        <button class="btn btn-secondary" type="button" (click)="cancel()" [disabled]="busy">Cancel</button>
+      </div>
+    </div>
+  }
+</div>

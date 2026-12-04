@@ -15,6 +15,7 @@
 #include "mqtt_client.h"
 
 #include "connect.h"
+#include "events/event_log.h"
 #include "global_state.h"
 #include "nvs_config.h"
 
@@ -29,6 +30,8 @@ static GlobalState *GS;
 static esp_mqtt_client_handle_t s_client;
 static volatile bool s_connected;
 static volatile bool s_need_discovery;
+static volatile bool s_need_state_now;
+static bool s_ctl_applied;
 
 bool mqtt_pub_connected(void) { return s_connected; }
 
@@ -127,16 +130,67 @@ static void json_escape(const char *in, char *out, size_t cap)
     out[n] = '\0';
 }
 
-static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
+/* The one command the miner accepts from the broker: pause or resume mining, and only when the
+ * "allow control" option is switched on. Anything else received is ignored. */
+static void handle_command(const char *topic, int topic_len, const char *data, int data_len, int total_len, int offset)
 {
-    (void) arg; (void) base; (void) data;
+    if (!nvs_config_get_bool(NVS_CONFIG_MQTT_CONTROL) || !GS) {
+        return;
+    }
+    if (offset != 0 || total_len != data_len || data_len <= 0 || data_len > 12) {
+        return; /* fragmented or oversized: not one of ours */
+    }
+    char base[BASE_MAX];
+    mqtt_pub_get_base_topic(base, sizeof(base));
+    char expect[BASE_MAX + 16];
+    int n = snprintf(expect, sizeof(expect), "%s/mining/set", base);
+    if (n <= 0 || topic_len != n || strncmp(topic, expect, (size_t) n) != 0) {
+        return;
+    }
+    char cmd[16];
+    memcpy(cmd, data, (size_t) data_len);
+    cmd[data_len] = '\0';
+    for (char *p = cmd; *p; p++) {
+        *p = (char) tolower((unsigned char) *p);
+    }
+    bool want_pause;
+    if (!strcmp(cmd, "off") || !strcmp(cmd, "pause")) {
+        want_pause = true;
+    } else if (!strcmp(cmd, "on") || !strcmp(cmd, "resume")) {
+        want_pause = false;
+    } else {
+        return;
+    }
+    if (GS->SYSTEM_MODULE.mining_paused != want_pause) {
+        GS->SYSTEM_MODULE.mining_paused = want_pause;
+        event_log_add(EVENT_INFO, "Mining %s by MQTT command", want_pause ? "paused" : "resumed");
+    }
+    s_need_state_now = true;
+}
+
+static void on_event(void *arg, esp_event_base_t base_ev, int32_t id, void *data)
+{
+    (void) arg; (void) base_ev;
     if (id == MQTT_EVENT_CONNECTED) {
         s_connected = true;
         s_need_discovery = true;
         ESP_LOGI(TAG, "connected");
+        s_ctl_applied = nvs_config_get_bool(NVS_CONFIG_MQTT_CONTROL);
+        if (s_ctl_applied && s_client) {
+            char base[BASE_MAX];
+            char t[BASE_MAX + 16];
+            mqtt_pub_get_base_topic(base, sizeof(base));
+            snprintf(t, sizeof(t), "%s/mining/set", base);
+            esp_mqtt_client_subscribe(s_client, t, 1);
+        }
     } else if (id == MQTT_EVENT_DISCONNECTED) {
         s_connected = false;
         ESP_LOGW(TAG, "disconnected");
+    } else if (id == MQTT_EVENT_DATA && data) {
+        esp_mqtt_event_handle_t ev = (esp_mqtt_event_handle_t) data;
+        if (ev->topic && ev->data) {
+            handle_command(ev->topic, ev->topic_len, ev->data, ev->data_len, ev->total_data_len, ev->current_data_offset);
+        }
     }
 }
 
@@ -206,6 +260,21 @@ static void publish_discovery(const char *base)
         esp_mqtt_client_publish(s_client, topic, buf, 0, 1, 1);
         vTaskDelay(pdMS_TO_TICKS(20));
     }
+    /* Pause/resume switch, only when control is allowed; otherwise remove it from Home Assistant. */
+    snprintf(topic, 160, "homeassistant/switch/%s/mining/config", uid);
+    if (nvs_config_get_bool(NVS_CONFIG_MQTT_CONTROL)) {
+        snprintf(buf, DISC_BUF,
+                 "{\"name\":\"Mining\",\"uniq_id\":\"%s_mining\",\"stat_t\":\"%s/state\","
+                 "\"val_tpl\":\"{{ 'OFF' if value_json.paused == 1 else 'ON' }}\","
+                 "\"cmd_t\":\"%s/mining/set\",\"pl_on\":\"ON\",\"pl_off\":\"OFF\","
+                 "\"stat_on\":\"ON\",\"stat_off\":\"OFF\",\"avty_t\":\"%s/status\","
+                 "\"dev\":{\"ids\":[\"%s\"],\"name\":\"%s\",\"mf\":\"Bitaxe\",\"mdl\":\"%s\"}}",
+                 uid, base, base, base, uid, host, model);
+        esp_mqtt_client_publish(s_client, topic, buf, 0, 1, 1);
+    } else {
+        esp_mqtt_client_publish(s_client, topic, "", 0, 1, 1);
+    }
+    vTaskDelay(pdMS_TO_TICKS(20));
     free(buf);
     free(topic);
 }
@@ -345,6 +414,20 @@ static void mqtt_pub_task(void *arg)
             continue;
         }
 
+        /* "allow control" switched on or off while connected: subscribe or unsubscribe and refresh discovery */
+        bool ctl_now = nvs_config_get_bool(NVS_CONFIG_MQTT_CONTROL);
+        if (ctl_now != s_ctl_applied) {
+            char ct[BASE_MAX + 16];
+            snprintf(ct, sizeof(ct), "%s/mining/set", cur_base);
+            if (ctl_now) {
+                esp_mqtt_client_subscribe(s_client, ct, 1);
+            } else {
+                esp_mqtt_client_unsubscribe(s_client, ct);
+            }
+            s_ctl_applied = ctl_now;
+            s_need_discovery = true;
+        }
+
         if (s_need_discovery) {
             s_need_discovery = false;
             snprintf(status_topic, 160, "%s/status", cur_base);
@@ -360,7 +443,8 @@ static void mqtt_pub_task(void *arg)
         if (every < 5) {
             every = 30;
         }
-        if (last_publish == 0 || now - last_publish >= every) {
+        if (last_publish == 0 || now - last_publish >= every || s_need_state_now) {
+            s_need_state_now = false;
             publish_state(cur_base);
             last_publish = now;
         }

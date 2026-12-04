@@ -71,6 +71,7 @@ static esp_err_t GET_mqtt(httpd_req_t *req)
     cJSON_AddStringToObject(root, "baseTopic", base);
     cJSON_AddNumberToObject(root, "seconds", nvs_config_get_u16(NVS_CONFIG_MQTT_SECONDS));
     cJSON_AddBoolToObject(root, "homeAssistant", nvs_config_get_bool(NVS_CONFIG_MQTT_HA));
+    cJSON_AddBoolToObject(root, "allowControl", nvs_config_get_bool(NVS_CONFIG_MQTT_CONTROL));
     cJSON_AddBoolToObject(root, "connected", mqtt_pub_connected());
     free(uri); free(user); free(pass); free(topic);
     return send_json(req, "200 OK", root);
@@ -108,6 +109,7 @@ static esp_err_t PATCH_mqtt(httpd_req_t *req)
     const cJSON *secs = cJSON_GetObjectItem(json, "seconds");
     const cJSON *ha = cJSON_GetObjectItem(json, "homeAssistant");
     const cJSON *enabled = cJSON_GetObjectItem(json, "enabled");
+    const cJSON *ctl = cJSON_GetObjectItem(json, "allowControl");
 
     const char *err = NULL;
     if (uri && (!cJSON_IsString(uri) || strlen(uri->valuestring) > URI_MAX ||
@@ -121,7 +123,7 @@ static esp_err_t PATCH_mqtt(httpd_req_t *req)
         err = "Topic too long";
     } else if (secs && (!cJSON_IsNumber(secs) || secs->valuedouble < 5 || secs->valuedouble > 3600)) {
         err = "Interval must be 5 to 3600 seconds";
-    } else if ((ha && !cJSON_IsBool(ha)) || (enabled && !cJSON_IsBool(enabled))) {
+    } else if ((ha && !cJSON_IsBool(ha)) || (enabled && !cJSON_IsBool(enabled)) || (ctl && !cJSON_IsBool(ctl))) {
         err = "Expected true or false";
     } else if (enabled && cJSON_IsTrue(enabled)) {
         /* Refuse to switch on with no usable address. */
@@ -146,6 +148,7 @@ static esp_err_t PATCH_mqtt(httpd_req_t *req)
     if (topic) { nvs_config_set_string(NVS_CONFIG_MQTT_TOPIC, topic->valuestring); }
     if (secs) { nvs_config_set_u16(NVS_CONFIG_MQTT_SECONDS, (uint16_t) secs->valuedouble); }
     if (ha) { nvs_config_set_bool(NVS_CONFIG_MQTT_HA, cJSON_IsTrue(ha)); }
+    if (ctl) { nvs_config_set_bool(NVS_CONFIG_MQTT_CONTROL, cJSON_IsTrue(ctl)); }
     if (enabled) { nvs_config_set_bool(NVS_CONFIG_MQTT_ENABLED, cJSON_IsTrue(enabled)); }
     cJSON_Delete(json);
 

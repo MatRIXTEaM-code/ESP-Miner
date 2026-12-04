@@ -15,6 +15,7 @@ interface MqttInfo {
   baseTopic: string;
   seconds: number;
   homeAssistant: boolean;
+  allowControl: boolean;
   connected: boolean;
 }
 
@@ -38,6 +39,7 @@ export class MqttSettingsComponent implements OnInit {
   public topic = '';
   public seconds = 30;
   public homeAssistant = true;
+  public allowControl = false;
 
   constructor(private http: HttpClient, private toastr: ToastrService) {}
 
@@ -59,6 +61,7 @@ export class MqttSettingsComponent implements OnInit {
         this.topic = info.topic;
         this.seconds = info.seconds;
         this.homeAssistant = info.homeAssistant;
+        this.allowControl = !!info.allowControl;
         this.password = '';
         this.clearPassword = false;
         this.loading = false;
@@ -80,6 +83,7 @@ export class MqttSettingsComponent implements OnInit {
       topic: this.topic.trim(),
       seconds: Number(this.seconds),
       homeAssistant: this.homeAssistant,
+      allowControl: this.allowControl,
       enabled: this.enabled
     };
     if (this.clearPassword) {

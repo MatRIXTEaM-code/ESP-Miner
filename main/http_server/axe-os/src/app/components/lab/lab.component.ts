@@ -11,6 +11,12 @@ import {
 interface Profile { name: string; freq: number; volt: number; }
 const LS_PROFILES = 'bxLabProfiles';
 
+interface Sample { t: number; watts: number; gh: number; temp: number; vr: number; }
+interface Trace { key: string; label: string; unit: string; points: string; min: number; max: number; last: number; }
+/** Kept outside the component so the trace survives moving to another page and back. */
+const HISTORY: Sample[] = [];
+const HISTORY_MAX = 450; // 30 minutes at one sample per 4 s
+
 @Component({
   selector: 'app-lab',
   templateUrl: './lab.component.html',
@@ -43,6 +49,7 @@ export class LabComponent implements OnInit, OnDestroy {
   public profiles: Profile[] = [];
   public newName = '';
 
+  public traces: Trace[] = [];
   private subs: Subscription[] = [];
   private timer?: ReturnType<typeof setInterval>;
   private tick?: ReturnType<typeof setInterval>;
@@ -55,6 +62,7 @@ export class LabComponent implements OnInit, OnDestroy {
     this.subs.push(this.lab.state$.subscribe(s => this.state = s));
     this.subs.push(this.lab.results$.subscribe(r => this.results = r));
     this.subs.push(this.lab.pending$.subscribe(p => this.pending = p));
+    this.traces = this.buildTraces();
     this.loadAsic();
     this.poll();
     this.timer = setInterval(() => this.poll(), 4000);
@@ -90,6 +98,9 @@ export class LabComponent implements OnInit, OnDestroy {
         hwErr: typeof d.errorPercentage === 'number' ? d.errorPercentage : undefined,
         jth: gh > 0 ? w / (gh / 1000) : 0
       };
+      HISTORY.push({ t: Date.now(), watts: w, gh, temp: this.live.temp, vr: this.live.vr });
+      if (HISTORY.length > HISTORY_MAX) { HISTORY.shift(); }
+      this.traces = this.buildTraces();
       // keep the starting values fixed while a sweep is running
       if (!this.lab.running) {
         this.start = {
@@ -102,6 +113,27 @@ export class LabComponent implements OnInit, OnDestroy {
     } catch {
       this.offline = true;
     }
+  }
+
+  private buildTraces(): Trace[] {
+    const defs: { key: keyof Sample; label: string; unit: string; scale: number }[] = [
+      { key: 'watts', label: 'Power', unit: 'W', scale: 1 },
+      { key: 'gh', label: 'Hashrate', unit: 'TH/s', scale: 0.001 },
+      { key: 'temp', label: 'ASIC temperature', unit: '°C', scale: 1 },
+      { key: 'vr', label: 'Regulator temperature', unit: '°C', scale: 1 },
+    ];
+    const n = HISTORY.length;
+    return defs.map(d => {
+      const v = HISTORY.map(h => (h[d.key] as number) * d.scale);
+      let min = Math.min(...v), max = Math.max(...v);
+      if (max - min < 0.5 * (d.unit === 'TH/s' ? 0.01 : 1)) { min -= 0.5; max += 0.5; } // avoid a flat divide-by-zero
+      const pts = v.map((y, i) => `${n > 1 ? (i / (n - 1)) * 300 : 0},${(78 - ((y - min) / (max - min)) * 72).toFixed(1)}`).join(' ');
+      return { key: d.key as string, label: d.label, unit: d.unit, points: pts, min, max, last: v[n - 1] };
+    });
+  }
+
+  public get traceMinutes(): number {
+    return HISTORY.length > 1 ? Math.round((HISTORY[HISTORY.length - 1].t - HISTORY[0].t) / 60000) : 0;
   }
 
   public get isRunning(): boolean { return this.lab.running; }
