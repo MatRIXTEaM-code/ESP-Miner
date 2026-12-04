@@ -1,0 +1,265 @@
+/*
+ * Visual polish layer. Pure styling: it follows the accent colour (--color-primary) of whichever
+ * theme is chosen, so it works with CopyForge, Dark, Light and White alike.
+ */
+:root {
+    --glow: color-mix(in srgb, var(--color-primary) 55%, transparent);
+    --glow-soft: color-mix(in srgb, var(--color-primary) 22%, transparent);
+    --glow-faint: color-mix(in srgb, var(--color-primary) 10%, transparent);
+    --accent-2: color-mix(in srgb, var(--color-primary) 55%, #7c3aed);
+    --glass: color-mix(in srgb, var(--color-bg-card) 78%, transparent);
+}
+
+/* ---------- animated aurora behind everything ---------- */
+body::before {
+    content: '';
+    position: fixed;
+    inset: -20%;
+    z-index: -1;
+    pointer-events: none;
+    background:
+        radial-gradient(40% 35% at 15% 20%, var(--glow-soft), transparent 70%),
+        radial-gradient(35% 30% at 85% 15%, color-mix(in srgb, var(--accent-2) 25%, transparent), transparent 70%),
+        radial-gradient(45% 40% at 70% 90%, var(--glow-faint), transparent 70%);
+    animation: aurora 28s ease-in-out infinite alternate;
+}
+body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    opacity: .5;
+    background-image:
+        linear-gradient(var(--glow-faint) 1px, transparent 1px),
+        linear-gradient(90deg, var(--glow-faint) 1px, transparent 1px);
+    background-size: 56px 56px;
+    -webkit-mask-image: radial-gradient(ellipse at 50% 0%, #000 0%, transparent 75%);
+    mask-image: radial-gradient(ellipse at 50% 0%, #000 0%, transparent 75%);
+}
+@keyframes aurora {
+    from { transform: translate3d(-2%, -1%, 0) scale(1); }
+    to   { transform: translate3d(3%, 2%, 0) scale(1.08); }
+}
+
+/* ---------- glass cards with a glowing edge ---------- */
+.card {
+    position: relative;
+    background: linear-gradient(160deg, var(--glass), color-mix(in srgb, var(--color-bg-card) 92%, transparent));
+    -webkit-backdrop-filter: blur(10px) saturate(130%);
+    backdrop-filter: blur(10px) saturate(130%);
+    border: 1px solid color-mix(in srgb, var(--color-primary) 22%, var(--card-border));
+    border-radius: 14px;
+    box-shadow: 0 10px 30px -12px rgba(0, 0, 0, .65), inset 0 1px 0 rgba(255, 255, 255, .05);
+    transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease;
+    animation: cardIn .5s ease both;
+}
+.card::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 2px;
+    border-radius: 14px 14px 0 0;
+    background: linear-gradient(90deg, transparent, var(--color-primary), var(--accent-2), transparent);
+    opacity: .55;
+    pointer-events: none;
+}
+.card:hover {
+    border-color: color-mix(in srgb, var(--color-primary) 55%, var(--card-border));
+    box-shadow: 0 16px 40px -14px rgba(0, 0, 0, .75), 0 0 28px -8px var(--glow);
+}
+/* cards nested in cards stay flat so it does not get busy */
+.card .card {
+    background: color-mix(in srgb, var(--color-bg-content) 55%, transparent);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    box-shadow: none;
+    animation: none;
+}
+.card .card::before { opacity: .25; }
+@keyframes cardIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to   { opacity: 1; transform: none; }
+}
+
+/* ---------- headings ---------- */
+.card h2, .layout-main h2 {
+    font-weight: 600;
+    letter-spacing: .02em;
+    background: linear-gradient(90deg, var(--color-text-main), color-mix(in srgb, var(--color-primary) 70%, var(--color-text-main)));
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    color: transparent !important;
+}
+
+/* ---------- top bar and menu ---------- */
+.layout-topbar {
+    background: color-mix(in srgb, var(--color-bg-card) 72%, transparent) !important;
+    -webkit-backdrop-filter: blur(14px) saturate(140%);
+    backdrop-filter: blur(14px) saturate(140%);
+    border-bottom: 1px solid color-mix(in srgb, var(--color-primary) 28%, transparent);
+    box-shadow: 0 8px 30px -14px var(--glow) !important;
+}
+.layout-topbar .layout-topbar-button:hover {
+    color: var(--color-primary);
+    box-shadow: 0 0 18px -2px var(--glow);
+    transform: translateY(-1px);
+}
+.layout-sidebar {
+    background: var(--glass) !important;
+    -webkit-backdrop-filter: blur(12px) saturate(130%);
+    backdrop-filter: blur(12px) saturate(130%);
+    border: 1px solid color-mix(in srgb, var(--color-primary) 18%, var(--card-border));
+    border-radius: 14px !important;
+}
+.layout-menu a {
+    position: relative;
+    border-radius: 10px;
+    transition: background .2s ease, color .2s ease, transform .2s ease, box-shadow .2s ease;
+}
+.layout-menu a:hover {
+    background: linear-gradient(90deg, var(--glow-soft), transparent) !important;
+    transform: translateX(3px);
+}
+.layout-menu a.router-link-active,
+.layout-menu a.active-route {
+    background: linear-gradient(90deg, var(--glow-soft), transparent) !important;
+    box-shadow: inset 3px 0 0 var(--color-primary), 0 0 22px -10px var(--glow);
+}
+.layout-menu a.router-link-active i,
+.layout-menu a.active-route i {
+    color: var(--color-primary);
+    filter: drop-shadow(0 0 6px var(--glow));
+}
+
+/* ---------- buttons ---------- */
+.btn {
+    background: linear-gradient(135deg, var(--color-primary), color-mix(in srgb, var(--color-primary) 65%, var(--accent-2))) !important;
+    border: 1px solid color-mix(in srgb, var(--color-primary) 70%, white) !important;
+    border-radius: 10px;
+    box-shadow: 0 6px 18px -8px var(--glow), inset 0 1px 0 rgba(255, 255, 255, .25);
+    letter-spacing: .02em;
+    transition: transform .15s ease, box-shadow .2s ease, filter .2s ease;
+}
+.btn:hover:not(:disabled) {
+    filter: brightness(1.12) saturate(1.1);
+    transform: translateY(-1px);
+    box-shadow: 0 10px 26px -8px var(--glow), inset 0 1px 0 rgba(255, 255, 255, .3);
+}
+.btn:active:not(:disabled) { transform: translateY(1px) scale(.98); }
+.btn-secondary {
+    background: transparent !important;
+    border: 1px solid color-mix(in srgb, var(--color-primary) 40%, var(--color-border-content)) !important;
+    box-shadow: none;
+}
+.btn-danger { background: linear-gradient(135deg, #ef4444, #b91c1c) !important; border-color: #f87171 !important; box-shadow: 0 6px 18px -8px rgba(239, 68, 68, .7); }
+
+/* ---------- inputs ---------- */
+.input-text, select.input-text {
+    border-radius: 10px;
+    border: 1px solid color-mix(in srgb, var(--color-primary) 25%, #52525b);
+    background: color-mix(in srgb, var(--color-bg-content) 70%, transparent);
+    transition: border-color .2s ease, box-shadow .2s ease;
+}
+.input-text:focus {
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 3px var(--glow-soft), 0 0 18px -4px var(--glow);
+}
+input[type="checkbox"] { accent-color: var(--color-primary); }
+
+/* ---------- numbers and tables ---------- */
+.card b, .card strong { text-shadow: 0 0 14px var(--glow-faint); }
+table { border-collapse: separate; }
+tbody tr { transition: background .2s ease; }
+tbody tr:hover { background: var(--glow-faint); }
+
+/* ---------- scrollbars ---------- */
+* { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--color-primary) 45%, transparent) transparent; }
+::-webkit-scrollbar { width: 9px; height: 9px; }
+::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--color-primary) 40%, transparent); border-radius: 8px; }
+::-webkit-scrollbar-thumb:hover { background: var(--color-primary); }
+
+/* ---------- page change ---------- */
+.layout-main > * { animation: pageIn .45s ease both; }
+@keyframes pageIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: none; }
+}
+
+/* ---------- respect people who turn animation off ---------- */
+@media (prefers-reduced-motion: reduce) {
+    body::before, .card, .layout-main > * { animation: none !important; }
+    .btn, .card, .layout-menu a { transition: none !important; }
+}
+/* very small screens: skip the heavy blur */
+@media (max-width: 575px) {
+    .card, .layout-topbar, .layout-sidebar { -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+
+/* ---------- dashboard headline numbers ---------- */
+.grid-stack .card > div > span.text-lg,
+.grid-stack .card span.block.text-lg {
+    font-size: .8rem !important;
+    letter-spacing: .16em;
+    text-transform: uppercase;
+    color: var(--color-text-secondary) !important;
+    font-weight: 600;
+}
+.grid-stack .card .text-2xl {
+    font-size: 2.1rem !important;
+    line-height: 1.1;
+    font-weight: 700;
+    background: linear-gradient(120deg, #fff 10%, var(--color-primary) 70%, var(--accent-2));
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 0 14px var(--glow));
+}
+.grid-stack .card .text-primary { text-shadow: 0 0 12px var(--glow); }
+
+/* a heartbeat dot on live readings */
+.grid-stack .card .text-2xl::after {
+    content: '';
+    display: inline-block;
+    width: 8px; height: 8px;
+    margin-left: .55rem;
+    border-radius: 50%;
+    vertical-align: middle;
+    background: #22c55e;
+    -webkit-text-fill-color: initial;
+    box-shadow: 0 0 10px #22c55e;
+    animation: heartbeat 1.6s ease-in-out infinite;
+}
+@keyframes heartbeat {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: .35; transform: scale(.7); }
+}
+@media (prefers-reduced-motion: reduce) { .grid-stack .card .text-2xl::after { animation: none !important; } }
+
+/* ---------- progress bars (Power, Heat, Fan, updates) ---------- */
+.bg-progressbar {
+    background: color-mix(in srgb, var(--color-bg-content) 80%, #000) !important;
+    border-radius: 99px !important;
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, .6), 0 0 0 1px color-mix(in srgb, var(--color-primary) 18%, transparent);
+    overflow: hidden;
+}
+.bg-progressbar-value {
+    position: relative;
+    border-radius: 99px;
+    background: linear-gradient(90deg, color-mix(in srgb, var(--color-primary) 55%, #0ea5e9), var(--color-primary) 60%, var(--accent-2)) !important;
+    box-shadow: 0 0 12px var(--glow);
+}
+.bg-progressbar-value::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, .45) 50%, transparent 70%);
+    transform: translateX(-100%);
+    animation: shimmer 3.2s ease-in-out infinite;
+}
+@keyframes shimmer {
+    0%, 55% { transform: translateX(-100%); }
+    100% { transform: translateX(100%); }
+}
+@media (prefers-reduced-motion: reduce) { .bg-progressbar-value::after { animation: none !important; } }
