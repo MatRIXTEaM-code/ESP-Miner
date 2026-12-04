@@ -40,15 +40,15 @@
       Finds the most efficient frequency and voltage for your miner. It steps <b>down</b> from your current settings, measures each step with the miner's own power sensor,
       and stops as soon as hashrate falls, errors rise or it gets warm. It never goes above your starting values, and it puts them back at the end.
     </p>
-    <div class="flex flex-wrap gap-4">
-      <div><span class="text-secondary">Power</span><br /><b>{{ live.watts | number:'1.1-1' }} W</b></div>
-      <div><span class="text-secondary">Hashrate (1 min)</span><br /><b>{{ live.ths | number:'1.2-2' }} TH/s</b></div>
-      <div><span class="text-secondary">Efficiency</span><br /><b>{{ live.jth > 0 ? (live.jth | number:'1.2-2') : '-' }} J/TH</b></div>
-      <div><span class="text-secondary">ASIC temp</span><br /><b>{{ live.temp | number:'1.0-1' }} °C</b></div>
-      <div><span class="text-secondary">VR temp</span><br /><b>{{ live.vr | number:'1.0-1' }} °C</b></div>
-      <div><span class="text-secondary">Rejects</span><br /><b>{{ live.rejPct | number:'1.2-2' }} %</b></div>
-      <div><span class="text-secondary">ASIC errors</span><br /><b>{{ live.hwErr !== undefined ? (live.hwErr | number:'1.2-2') : '-' }} %</b></div>
-      <div><span class="text-secondary">Electricity</span><br /><b>{{ currency }}{{ monthlyCost | number:'1.2-2' }} /month</b></div>
+    <div class="lab-tiles">
+      <div class="lab-tile"><i class="pi pi-bolt"></i><span class="lab-tl">Power</span><b class="lab-tv">{{ live.watts | number:'1.1-1' }} <small>W</small></b></div>
+      <div class="lab-tile"><i class="pi pi-chart-line"></i><span class="lab-tl">Hashrate (1 min)</span><b class="lab-tv">{{ live.ths | number:'1.2-2' }} <small>TH/s</small></b></div>
+      <div class="lab-tile"><i class="pi pi-gauge"></i><span class="lab-tl">Efficiency</span><b class="lab-tv">{{ live.jth > 0 ? (live.jth | number:'1.2-2') : '-' }} <small>J/TH</small></b></div>
+      <div class="lab-tile"><i class="pi pi-sun"></i><span class="lab-tl">ASIC temp</span><b class="lab-tv">{{ live.temp | number:'1.0-1' }} <small>°C</small></b></div>
+      <div class="lab-tile"><i class="pi pi-sun"></i><span class="lab-tl">VR temp</span><b class="lab-tv">{{ live.vr | number:'1.0-1' }} <small>°C</small></b></div>
+      <div class="lab-tile"><i class="pi pi-times-circle"></i><span class="lab-tl">Rejects</span><b class="lab-tv">{{ live.rejPct | number:'1.2-2' }} <small>%</small></b></div>
+      <div class="lab-tile"><i class="pi pi-exclamation-triangle"></i><span class="lab-tl">ASIC errors</span><b class="lab-tv">{{ live.hwErr !== undefined ? (live.hwErr | number:'1.2-2') : '-' }} <small>%</small></b></div>
+      <div class="lab-tile"><i class="pi pi-wallet"></i><span class="lab-tl">Electricity</span><b class="lab-tv">{{ currency }}{{ monthlyCost | number:'1.2-2' }} <small>/month</small></b></div>
     </div>
     @if (traces.length && traceMinutes > 0) {
       <div class="mt-3">
@@ -57,8 +57,16 @@
           @for (t of traces; track t.key) {
             <div>
               <div class="flex justify-between"><span>{{ t.label }}</span><b>{{ t.last | number:'1.1-1' }} {{ t.unit }}</b></div>
-              <svg viewBox="0 0 300 80" preserveAspectRatio="none" style="width: 100%; height: 80px; background: var(--surface-ground); border: 1px solid var(--surface-border); border-radius: 4px;">
-                <polyline [attr.points]="t.points" fill="none" stroke="var(--primary-color)" stroke-width="1.5" vector-effect="non-scaling-stroke" />
+              <svg class="lab-svg" viewBox="0 0 300 80" preserveAspectRatio="none">
+                <defs>
+                  <linearGradient [attr.id]="'lg-' + t.key" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="var(--color-primary, #22d3ee)" stop-opacity="0.45" />
+                    <stop offset="100%" stop-color="var(--color-primary, #22d3ee)" stop-opacity="0" />
+                  </linearGradient>
+                </defs>
+                <line x1="0" y1="20" x2="300" y2="20" class="lab-grid" /><line x1="0" y1="40" x2="300" y2="40" class="lab-grid" /><line x1="0" y1="60" x2="300" y2="60" class="lab-grid" />
+                <polygon [attr.points]="t.area" [attr.fill]="'url(#lg-' + t.key + ')'" />
+                <polyline [attr.points]="t.points" fill="none" class="lab-line" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke" />
               </svg>
               <div class="flex justify-between text-secondary" style="font-size: 0.8em;"><span>low {{ t.min | number:'1.1-1' }}</span><span>high {{ t.max | number:'1.1-1' }}</span></div>
             </div>

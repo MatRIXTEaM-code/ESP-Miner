@@ -91,7 +91,7 @@ export class DiagService {
     L.push(`Uptime: ${svc.uptimeText(info.uptimeSeconds)}   Total uptime: ${svc.uptimeText(info.totalUptimeSeconds ?? 0)}   Last reset: ${info.resetReason}`);
     L.push(`Custom web UI: ${info.useCustomWWW ? 'on' : 'off'}   Overclock: ${info.overclockEnabled ? 'on' : 'off'}   Mining paused: ${info.miningPaused ? 'yes' : 'no'}`);
 
-    if (info.version && info.axeOSVersion && info.version !== info.axeOSVersion && !info.useCustomWWW) {
+    if (info.version && info.axeOSVersion && info.version !== info.axeOSVersion && !info.useCustomWWW && !/^(unified|\s*)$/i.test(String(info.axeOSVersion))) {
       warn('Software', `Firmware ${info.version} and web UI ${info.axeOSVersion} differ. Flash both from the same build.`);
     } else { ok('Software', `Firmware ${info.version}`); }
     if (/panic|watchdog|brownout/i.test(String(info.resetReason))) {
@@ -122,13 +122,13 @@ export class DiagService {
     L.push(`Frequency set ${info.frequency} MHz, actual ${f(info.actualFrequency, 0)} MHz   Core voltage set ${info.coreVoltage} mV, actual ${f(info.coreVoltageActual, 0)} mV`);
     L.push(`Hashrate 1m ${f(ths, 2)} TH/s   10m ${f(info.hashRate_10m / 1000, 2)}   1h ${f(info.hashRate_1h / 1000, 2)}   expected ${f(expectedThs, 2)} TH/s`);
     L.push(`Power ${f(info.power)} W (limit ${info.maxPower} W)   Input ${f(info.voltage, 0)} mV   Current ${f(info.current, 0)} mA   Efficiency ${jth > 0 ? f(jth, 2) : '-'} J/TH`);
-    L.push(`ASIC ${f(info.temp)} C   ASIC2 ${f(info.temp2)} C   VR ${f(info.vrTemp)} C   Target ${info.temptarget} C   Fan ${info.fanspeed}% / ${info.fanrpm} rpm${info.fan2rpm ? ' / ' + info.fan2rpm + ' rpm' : ''}   auto fan ${info.autofanspeed ? 'on' : 'off'}`);
+    L.push(`ASIC ${f(info.temp)} C   ${Number(info.temp2) > 0 ? 'ASIC2 ' + f(info.temp2) + ' C   ' : ''}   VR ${f(info.vrTemp)} C   Target ${info.temptarget} C   Fan ${f(info.fanspeed, 0)}% / ${info.fanrpm} rpm${info.fan2rpm ? ' / ' + info.fan2rpm + ' rpm' : ''}   auto fan ${info.autofanspeed ? 'on' : 'off'}`);
     const acc = Number(info.sharesAccepted) || 0, rej = Number(info.sharesRejected) || 0;
     const rejPct = acc + rej > 0 ? (rej / (acc + rej)) * 100 : 0;
     L.push(`Shares accepted ${acc}   rejected ${rej} (${f(rejPct, 2)}%)   ASIC error ${f(info.errorPercentage, 2)}%   Best diff ${info.bestDiff}   Session best ${info.bestSessionDiff}`);
     (info.sharesRejectedReasons || []).forEach(r => L.push(`   reject: ${JSON.stringify(r)}`));
     if (info.hashrateMonitor?.asics?.length) {
-      L.push(`Per-ASIC errors: ${info.hashrateMonitor.asics.map((a, i) => `#${i + 1} ${a.errorCount}/${a.total}`).join('   ')}`);
+      L.push(`Per-ASIC errors: ${info.hashrateMonitor.asics.map((a, i) => `#${i + 1} ${a.errorCount} errors, total ${f(a.total, 1)}`).join('   ')}`);
     }
     if (info.hardware_fault) { bad('Hardware', `Hardware fault: ${info.hardware_fault}`); }
     if (info.power_fault) { bad('Power', `Power fault: ${info.power_fault}`); }

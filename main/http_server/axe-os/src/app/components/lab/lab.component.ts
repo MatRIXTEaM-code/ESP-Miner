@@ -12,7 +12,7 @@ interface Profile { name: string; freq: number; volt: number; }
 const LS_PROFILES = 'bxLabProfiles';
 
 interface Sample { t: number; watts: number; gh: number; temp: number; vr: number; }
-interface Trace { key: string; label: string; unit: string; points: string; min: number; max: number; last: number; }
+interface Trace { key: string; label: string; unit: string; points: string; area: string; lastY: number; min: number; max: number; last: number; }
 /** Kept outside the component so the trace survives moving to another page and back. */
 const HISTORY: Sample[] = [];
 const HISTORY_MAX = 450; // 30 minutes at one sample per 4 s
@@ -23,6 +23,17 @@ const HISTORY_MAX = 450; // 30 minutes at one sample per 4 s
   standalone: true,
   imports: [CommonModule, FormsModule],
   styles: [`
+    .lab-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+    .lab-tile { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 12px 14px 12px 14px; border-radius: 12px; overflow: hidden;
+      background: linear-gradient(145deg, rgba(127,127,127,.12), rgba(127,127,127,.04)); border: 1px solid rgba(127,127,127,.22); transition: transform .15s, border-color .15s; }
+    .lab-tile:hover { transform: translateY(-2px); border-color: var(--color-primary, #22d3ee); }
+    .lab-tile > i { position: absolute; right: 10px; top: 10px; font-size: 1.1rem; color: var(--color-primary, #22d3ee); opacity: .55; }
+    .lab-tl { font-size: .75rem; opacity: .7; text-transform: uppercase; letter-spacing: .06em; }
+    .lab-tv { font-size: 1.45rem; font-weight: 700; color: var(--color-primary, #22d3ee); text-shadow: 0 0 14px color-mix(in srgb, var(--color-primary, #22d3ee) 60%, transparent); }
+    .lab-tv small { font-size: .7rem; font-weight: 500; opacity: .7; text-shadow: none; color: inherit; }
+    .lab-svg { width: 100%; height: 90px; display: block; border-radius: 10px; border: 1px solid rgba(127,127,127,.22); background: rgba(127,127,127,.07); }
+    .lab-grid { stroke: rgba(127,127,127,.2); stroke-width: 1; stroke-dasharray: 3 4; vector-effect: non-scaling-stroke; }
+    .lab-line { stroke: var(--color-primary, #22d3ee); filter: drop-shadow(0 0 4px var(--color-primary, #22d3ee)); }
     @keyframes labPulse { 0% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.8); } 100% { opacity: 1; transform: scale(1); } }
     @keyframes labStripes { from { background-position: 0 0; } to { background-position: 28px 0; } }
     .lab-dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: #22c55e; animation: labPulse 1.2s ease-in-out infinite; }
@@ -138,7 +149,9 @@ export class LabComponent implements OnInit, OnDestroy {
       let min = Math.min(...v), max = Math.max(...v);
       if (max - min < 0.5 * (d.unit === 'TH/s' ? 0.01 : 1)) { min -= 0.5; max += 0.5; } // avoid a flat divide-by-zero
       const pts = v.map((y, i) => `${n > 1 ? (i / (n - 1)) * 300 : 0},${(78 - ((y - min) / (max - min)) * 72).toFixed(1)}`).join(' ');
-      return { key: d.key as string, label: d.label, unit: d.unit, points: pts, min, max, last: v[n - 1] };
+      const lastY = Number((78 - ((v[n - 1] - min) / (max - min)) * 72).toFixed(1));
+      const area = `0,80 ${pts} 300,80`;
+      return { key: d.key as string, label: d.label, unit: d.unit, points: pts, area, lastY, min, max, last: v[n - 1] };
     });
   }
 

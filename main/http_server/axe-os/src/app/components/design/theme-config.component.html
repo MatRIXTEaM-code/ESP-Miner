@@ -1,58 +1,53 @@
-<div>
-  <div class="flex flex-wrap -mx-2">
-    <div class="w-full px-2 mb-6">
-      <h5 class="font-medium text-lg mb-2">Color Scheme</h5>
-      <div class="flex gap-3">
-        <div class="flex items-center">
-          <app-radio-button name="colorScheme" [value]="'copyforge'" [(ngModel)]="selectedScheme"
-            (onClick)="changeColorScheme('copyforge')" inputId="copyforge"></app-radio-button>
-          <label for="copyforge" class="ml-2 cursor-pointer">CopyForge</label>
-        </div>
-        <div class="flex items-center">
-          <app-radio-button name="colorScheme" [value]="'dark'" [(ngModel)]="selectedScheme"
-            (onClick)="changeColorScheme('dark')" inputId="dark"></app-radio-button>
-          <label for="dark" class="ml-2 cursor-pointer">Dark</label>
-        </div>
-        <div class="flex items-center">
-          <app-radio-button name="colorScheme" [value]="'light'" [(ngModel)]="selectedScheme"
-            (onClick)="changeColorScheme('light')" inputId="light"></app-radio-button>
-          <label for="light" class="ml-2 cursor-pointer">Light</label>
-        </div>
-        <div class="flex items-center">
-          <app-radio-button name="colorScheme" [value]="'white'" [(ngModel)]="selectedScheme"
-            (onClick)="changeColorScheme('white')" inputId="white"></app-radio-button>
-          <label for="white" class="ml-2 cursor-pointer">White</label>
-        </div>
-      </div>
+<div class="tc">
+  <section class="tc-sec">
+    <h5 class="tc-h">Color scheme</h5>
+    <div class="tc-schemes">
+      @for (s of schemes; track s.id) {
+        <button type="button" class="tc-scheme" [class.on]="selectedScheme === s.id"
+                [attr.aria-pressed]="selectedScheme === s.id" (click)="changeColorScheme(s.id)">
+          <span class="tc-mini" [style.background]="s.bg">
+            <i [style.background]="s.card"></i>
+            <b [style.background]="currentColor || '#22D3EE'"></b>
+          </span>
+          <span class="tc-name">{{s.label}}</span>
+          @if (selectedScheme === s.id) { <i class="pi pi-check tc-tick"></i> }
+        </button>
+      }
     </div>
+  </section>
 
-    <div class="w-full px-2 mb-6">
-      <h5 class="font-medium text-lg mb-2">Theme Color</h5>
-      <div class="flex flex-wrap gap-6">
-        @for (theme of themes; track theme) {
-          <div class="flex flex-col items-center text-center w-24">
-            <button [class.selected]="theme.primaryColor === currentColor"
-              [style.--dot-bg]="theme.primaryColor"
-              [style.backgroundColor]="'var(--dot-bg)'"
-              class="color-dot w-8 h-8 rounded-full border-none flex items-center justify-center cursor-pointer transition transform hover:scale-110 active:scale-95"
-              (click)="changeTheme(theme)">
-              @if (theme.primaryColor === currentColor) {
-                <i class="pi pi-check text-white text-xs"></i>
-              }
-            </button>
-            <div class="mt-1 text-secondary">{{theme.name}}</div>
-          </div>
-        }
-      </div>
+  <section class="tc-sec">
+    <h5 class="tc-h">Theme color <span class="tc-sub">{{themes.length}} colors</span></h5>
+    <div class="tc-grid">
+      @for (theme of themes; track theme.name) {
+        <button type="button" class="tc-chip" [class.on]="theme.primaryColor.toUpperCase() === currentColor"
+                [style.--dot]="theme.primaryColor" [title]="theme.name + ' ' + theme.primaryColor"
+                [attr.aria-label]="theme.name" (click)="changeTheme(theme)">
+          <span class="tc-dot">
+            @if (theme.primaryColor.toUpperCase() === currentColor) { <i class="pi pi-check"></i> }
+          </span>
+          <span class="tc-cname">{{theme.name}}</span>
+        </button>
+      }
     </div>
+  </section>
 
-    <div class="w-full px-2">
-      <h5 class="font-medium text-lg mb-2">Custom Color</h5>
-      <div class="flex items-center gap-3">
-        <input type="color" [ngModel]="currentColor" (change)="onCustomColorChange($event)" 
-               class="w-12 h-12 rounded-full border border-surface cursor-pointer bg-transparent p-0 overflow-hidden">
-        <span class="text-lg font-mono">{{currentColor}}</span>
+  <section class="tc-sec tc-bottom">
+    <div>
+      <h5 class="tc-h">Custom color</h5>
+      <label class="tc-custom">
+        <input type="color" [ngModel]="currentColor" (change)="onCustomColorChange($event)" aria-label="Pick a custom color">
+        <span class="tc-hex">{{currentColor}}</span>
+        <span class="tc-sub">click to pick any color</span>
+      </label>
+    </div>
+    <div class="tc-preview" [style.--dot]="currentColor">
+      <h5 class="tc-h">Live preview</h5>
+      <div class="tc-pv">
+        <span class="tc-pv-num">1.07 <small>TH/s</small></span>
+        <span class="tc-pv-bar"><span></span></span>
+        <span class="tc-pv-btn">Save</span>
       </div>
     </div>
-  </div>
+  </section>
 </div>

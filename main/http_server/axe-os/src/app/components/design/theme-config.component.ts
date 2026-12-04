@@ -18,6 +18,12 @@ interface ThemeOption {
 export class ThemeConfigComponent implements OnInit {
   selectedScheme: string;
   currentColor: string = '';
+  schemes = [
+    { id: 'copyforge', label: 'CopyForge', bg: '#07111a', card: '#0d1b27' },
+    { id: 'dark', label: 'Dark', bg: '#111827', card: '#1f2937' },
+    { id: 'light', label: 'Light', bg: '#e5e7eb', card: '#f9fafb' },
+    { id: 'white', label: 'White', bg: '#ffffff', card: '#f3f4f6' }
+  ];
   themes: ThemeOption[] = [
     // === Reds & Oranges (energetic & warm) ===
     { name: 'Bright Red', primaryColor: '#F80421' },
