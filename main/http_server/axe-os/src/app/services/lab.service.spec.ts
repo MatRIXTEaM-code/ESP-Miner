@@ -36,4 +36,18 @@ describe('LabService.buildPlan', () => {
   it('is capped at 12 steps', () => {
     expect(svc.buildPlan({ ...base, stepMv: 5 }, { ...start, coreVoltage: 1400 }).length).toBeLessThanOrEqual(12);
   });
+  it('a couple of rejected shares do not fail a step', () => {
+    const t = svc as unknown as { rejTooHigh(r: number, n: number): boolean; baseRej: number };
+    t.baseRej = 0;
+    expect(t.rejTooHigh(1, 30)).toBeFalse();   // one reject in 30 shares is noise
+    expect(t.rejTooHigh(3, 40)).toBeFalse();   // fewer than 4 rejects is noise
+    expect(t.rejTooHigh(6, 100)).toBeTrue();   // a real rise
+  });
+
+  it('rejects are judged against the miner\'s own normal level', () => {
+    const t = svc as unknown as { rejTooHigh(r: number, n: number): boolean; baseRej: number };
+    t.baseRej = 4;                             // noisy pool: 4% normal
+    expect(t.rejTooHigh(8, 100)).toBeFalse();  // 8% is within 2x + 1.5
+    expect(t.rejTooHigh(12, 100)).toBeTrue();
+  });
 });

@@ -84,6 +84,7 @@ export class LabService {
   public running = false;
   private cancel = false;
   private baseHw: number | undefined;
+  private baseRej = 0; // reject rate (%) at the starting setting: the miner's own normal
 
   constructor(private http: HttpClient, private zone: NgZone) {
     try {
@@ -302,7 +303,7 @@ export class LabService {
     if (bad) { verdict = bad; }
     else if (lossPct > 8) { verdict = 'lost-hash'; }
     else if (lossPct > 3 || this.hwTooHigh(hwErrPct)) { verdict = 'marginal'; }
-    else if (shares >= 25 && rejPct > 2.5) { verdict = 'rejects'; }
+    else if (this.rejTooHigh(Math.round((rejPct / 100) * shares), shares)) { verdict = 'rejects'; }
     return {
       ts: b.ts, freq: a.freq, volt: a.volt, watts, ths, jth: ths > 0 ? watts / ths : 0,
       asicTemp: Math.max(a.asicTemp, b.asicTemp), vrTemp: Math.max(a.vrTemp, b.vrTemp),
@@ -356,7 +357,7 @@ export class LabService {
         break;
       }
       const sh = (accN - acc0) + (rejN - rej0);
-      if (measuring && sh >= 40 && (rejN - rej0) / sh > 0.06) { verdict = 'rejects'; break; }
+      if (measuring && idx > 0 && sh >= 60 && (rejN - rej0) >= 6 && (rejN - rej0) / sh > Math.max(0.06, this.baseRej / 100 * 2 + 0.03)) { verdict = 'rejects'; break; }
     }
 
     const avg = (a: number[]) => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
@@ -366,12 +367,12 @@ export class LabService {
     const watts = avg(w);
     const lossPct = expectGh > 0 ? Math.max(0, (1 - avg(g) / expectGh) * 100) : 0;
     const hwErrPct = hw.length ? avg(hw) : undefined;
-    if (idx === 0) { this.baseHw = hwErrPct; }
+    if (idx === 0) { this.baseHw = hwErrPct; this.baseRej = rejPct; }
     if (verdict === 'ok' || verdict === 'baseline') {
       if (idx > 0 && lossPct > 8) { verdict = 'lost-hash'; }
       else if (idx > 0 && this.hwTooHigh(hwErrPct)) { verdict = 'marginal'; }
       else if (idx > 0 && lossPct > 3) { verdict = 'marginal'; }
-      else if (shares >= 25 && rejPct > 2.5) { verdict = 'rejects'; }
+      else if (idx > 0 && this.rejTooHigh(rejN - rej0, shares)) { verdict = 'rejects'; }
       else if (!g.length) { verdict = 'aborted'; }
     }
     return {
@@ -380,6 +381,17 @@ export class LabService {
       asicTemp: Math.max(0, ...t), vrTemp: Math.max(0, ...vr),
       shares, rejPct, lossPct, hwErrPct, verdict,
     };
+  }
+
+  /**
+   * Rejected shares are rare events, so a few of them mean nothing. A step only fails when there are
+   * enough shares and enough rejects, and the rate is clearly above what the miner showed at its
+   * starting setting (pool and network rejects are not the tuning's fault).
+   */
+  private rejTooHigh(rejected: number, shares: number): boolean {
+    if (shares < 30 || rejected < 4) { return false; }
+    const pct = (rejected / shares) * 100;
+    return pct > Math.max(2.5, this.baseRej * 2 + 1.5);
   }
 
   private hwTooHigh(v: number | undefined): boolean {
