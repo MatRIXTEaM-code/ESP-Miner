@@ -1,5 +1,77 @@
-<div [ngClass]="{'card': (form$ | async), 'hidden': !(form$ | async)}">
-    <h2>Network Configuration</h2>
+<div class="net">
+  <!-- status hero -->
+  <div class="card net-hero">
+    <div class="net-hero-head">
+      <h2>Network</h2>
+      @if (net) {
+        <span class="net-badge" [class.on]="isConnected" [class.off]="!isConnected"><i></i>{{ net.status || 'Unknown' }}</span>
+      }
+    </div>
+    @if (offline && !net) { <p class="net-note">The miner is not answering right now.</p> }
 
+    @if (net) {
+      <div class="net-grid">
+        <!-- gauge -->
+        <div class="net-gauge">
+          <svg viewBox="0 0 120 120" role="img" [attr.aria-label]="'Wi-Fi signal ' + net.quality + ' percent'">
+            <defs>
+              <linearGradient id="ng" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="var(--color-primary,#22d3ee)" /><stop offset="100%" stop-color="var(--accent-2,#818cf8)" />
+              </linearGradient>
+            </defs>
+            <circle cx="60" cy="60" r="52" class="g-bg" />
+            <circle cx="60" cy="60" r="52" class="g-fg" [attr.stroke-dasharray]="dash" transform="rotate(-90 60 60)" />
+          </svg>
+          <div class="g-mid">
+            <b>{{ net.quality }}<small>%</small></b>
+            <span>{{ net.qualityText }}</span>
+          </div>
+        </div>
+
+        <!-- ssid + bars + dbm -->
+        <div class="net-ssid">
+          <div class="net-label">Connected to</div>
+          <div class="net-ssid-name">{{ net.ssid || '-' }}</div>
+          <div class="net-bars" [attr.data-n]="bars"><i></i><i></i><i></i><i></i></div>
+          <div class="net-dbm">{{ net.rssi }} <small>dBm</small></div>
+          <div class="net-spark">
+            @if (sparkPoints) {
+              <svg viewBox="0 0 300 70" preserveAspectRatio="none">
+                <defs><linearGradient id="nsg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--color-primary,#22d3ee)" stop-opacity=".45"/><stop offset="100%" stop-color="var(--color-primary,#22d3ee)" stop-opacity="0"/></linearGradient></defs>
+                <polygon [attr.points]="sparkArea" fill="url(#nsg)" />
+                <polyline [attr.points]="sparkPoints" fill="none" class="spark-line" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round" />
+              </svg>
+              <div class="net-spark-cap"><span>signal, last 5 min</span><span>{{ sparkMin }} to {{ sparkMax }} dBm</span></div>
+            } @else {
+              <div class="net-spark-cap"><span>signal history builds up as you keep this page open</span></div>
+            }
+          </div>
+        </div>
+
+        <!-- tiles -->
+        <div class="net-tiles">
+          <button class="net-tile" type="button" (click)="copy(net.ipv4, 'ip4')"><i class="pi pi-sitemap"></i><span>IPv4 address</span><b>{{ net.ipv4 || '-' }}</b><em>{{ copied === 'ip4' ? 'copied' : 'click to copy' }}</em></button>
+          <button class="net-tile" type="button" (click)="copy(net.mdns, 'mdns')"><i class="pi pi-link"></i><span>Local address</span><b>{{ net.mdns || '-' }}</b><em>{{ copied === 'mdns' ? 'copied' : 'click to copy' }}</em></button>
+          <button class="net-tile" type="button" (click)="copy(net.mac, 'mac')"><i class="pi pi-id-card"></i><span>MAC address</span><b class="mono">{{ net.mac || '-' }}</b><em>{{ copied === 'mac' ? 'copied' : 'click to copy' }}</em></button>
+          <div class="net-tile"><i class="pi pi-desktop"></i><span>Hostname</span><b>{{ net.hostname || '-' }}</b></div>
+          <div class="net-tile"><i class="pi pi-clock"></i><span>Connected for</span><b>{{ up(net.uptime) }}</b></div>
+          <div class="net-tile" [ngClass]="latencyClass"><i class="pi pi-bolt"></i><span>Pool response</span><b>{{ net.poolMs > 0 ? net.poolMs + ' ms' : '-' }}</b><em>{{ net.fallback ? 'using backup pool' : 'primary pool' }}</em></div>
+          @if (net.ipv6 && net.ipv6 !== '::') {
+            <button class="net-tile wide" type="button" (click)="copy(net.ipv6, 'ip6')"><i class="pi pi-globe"></i><span>IPv6 address</span><b class="mono small">{{ net.ipv6 }}</b><em>{{ copied === 'ip6' ? 'copied' : 'click to copy' }}</em></button>
+          }
+          @if (net.pool) {
+            <div class="net-tile wide"><i class="pi pi-server"></i><span>Pool route</span><b class="small">{{ net.pool }}</b><em>{{ net.poolConn }}</em></div>
+          }
+        </div>
+      </div>
+
+      <div class="net-tip" [class.warn]="net.quality < 60 || !isConnected"><i class="pi pi-info-circle"></i>{{ tip }}</div>
+    }
+  </div>
+
+  <!-- settings -->
+  <div [ngClass]="{'card': (form$ | async), 'hidden': !(form$ | async)}">
+    <h2>Network settings</h2>
     <app-network-edit></app-network-edit>
+  </div>
 </div>
