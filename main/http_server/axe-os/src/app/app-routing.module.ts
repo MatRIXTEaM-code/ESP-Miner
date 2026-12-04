@@ -4,6 +4,7 @@ import { RouterModule, Routes } from '@angular/router';
 import { HomeComponent } from './components/home/home.component';
 import { LogsComponent } from './components/logs/logs.component';
 import { EventsComponent } from './components/events/events.component';
+import { DiagnosticsComponent } from './components/diagnostics/diagnostics.component';
 import { LabComponent } from './components/lab/lab.component';
 import { SystemComponent } from './components/system/system.component';
 import { UpdateComponent } from './components/update/update.component';
@@ -49,6 +50,11 @@ const routes: Routes = [
         path: 'lab',
         component: LabComponent,
         title: `${TITLE_PREFIX} Efficiency Lab`,
+      },
+      {
+        path: 'diagnostics',
+        component: DiagnosticsComponent,
+        title: `${TITLE_PREFIX} Diagnostics`,
       },
       {
         path: 'events',

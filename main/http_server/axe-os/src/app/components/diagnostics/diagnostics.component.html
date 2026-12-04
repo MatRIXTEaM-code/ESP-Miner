@@ -1,0 +1,47 @@
+<div class="card">
+  <h2>Diagnostics</h2>
+  <p class="mt-0 text-secondary">
+    Checks your miner for common problems: Wi-Fi, memory, fan, temperatures, power, hashrate, rejected shares, the pool and recent events.
+    It only reads information. Nothing is changed, and passwords are never included.
+  </p>
+  <button class="btn" type="button" (click)="run()" [disabled]="running">{{ running ? 'Checking...' : (result ? 'Run the check again' : 'Run the check') }}</button>
+</div>
+
+@if (result) {
+  <div class="card">
+    <div class="flex justify-between flex-wrap gap-2 mb-3">
+      <h2 class="mb-0">
+        @if (problems.length) { {{ problems.length }} problem{{ problems.length === 1 ? '' : 's' }} found }
+        @else if (checks.length) { Mostly fine, {{ checks.length }} thing{{ checks.length === 1 ? '' : 's' }} to check }
+        @else { All good }
+      </h2>
+      <span class="text-secondary">{{ result.when | date:'mediumTime' }}</span>
+    </div>
+
+    @for (f of problems; track f.area + f.text) {
+      <div class="mb-2" style="border-left: 4px solid #ef4444; padding-left: 10px;"><b class="text-red-500">Problem · {{ f.area }}</b><br />{{ f.text }}</div>
+    }
+    @for (f of checks; track f.area + f.text) {
+      <div class="mb-2" style="border-left: 4px solid #f97316; padding-left: 10px;"><b class="text-orange-500">Check · {{ f.area }}</b><br />{{ f.text }}</div>
+    }
+    @if (goods.length) {
+      <div class="mt-3 text-secondary">Looking fine:</div>
+      @for (f of goods; track f.area + f.text) {
+        <div class="mb-1" style="border-left: 4px solid #22c55e; padding-left: 10px;"><b>{{ f.area }}</b> · {{ f.text }}</div>
+      }
+    }
+  </div>
+
+  <div class="card">
+    <h2>Full report</h2>
+    <p class="mt-0 text-secondary">For asking for help, copy or download this and send it. It contains no passwords.</p>
+    <div class="flex gap-2 flex-wrap mb-3">
+      <button class="btn" type="button" (click)="copy()">Copy report</button>
+      <button class="btn" type="button" (click)="download()">Download as text file</button>
+      <button class="btn btn-secondary" type="button" (click)="showReport = !showReport">{{ showReport ? 'Hide' : 'Show' }} report</button>
+    </div>
+    @if (showReport) {
+      <pre style="white-space: pre-wrap; word-break: break-word; max-height: 480px; overflow: auto; font-size: 0.85em;">{{ result.report }}</pre>
+    }
+  </div>
+}

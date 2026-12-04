@@ -32,6 +32,7 @@ export class AppMenuComponent implements OnInit {
           { label: 'Logs', icon: 'pi pi-fw pi-list', routerLink: ['logs'] },
           { label: 'Efficiency Lab', icon: 'pi pi-fw pi-bolt', routerLink: ['lab'] },
           { label: 'Events', icon: 'pi pi-fw pi-history', routerLink: ['events'] },
+          { label: 'Diagnostics', icon: 'pi pi-fw pi-heart', routerLink: ['diagnostics'] },
           { label: 'System', icon: 'pi pi-fw pi-wave-pulse', routerLink: ['system'] },
           { separator: true },
 
