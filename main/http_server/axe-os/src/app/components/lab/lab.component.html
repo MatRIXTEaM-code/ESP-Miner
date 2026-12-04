@@ -10,6 +10,30 @@
     <div class="card text-orange-500">The miner is not answering right now.</div>
   }
 
+  @if (isActive) {
+    <div class="card" style="border-left: 4px solid #22c55e;">
+      <div class="flex items-center gap-2 mb-2">
+        <span class="lab-dot"></span>
+        <b style="font-size: 1.15em;">SWEEP RUNNING</b>
+        <span class="text-secondary">· {{ phaseLabel }}</span>
+      </div>
+      @if (state.total > 0 && state.step && state.phase !== 'restoring') {
+        <div class="mb-3">
+          Step <b>{{ state.idx + 1 }}</b> of <b>{{ state.total }}</b> ·
+          testing <b>{{ state.step.freq }} MHz / {{ state.step.volt }} mV</b> ·
+          {{ phaseLeftSec }} s left in this phase
+        </div>
+        <div class="flex justify-between text-secondary mb-1"><span>This step</span><span>{{ progressPct | number:'1.0-0' }}%</span></div>
+        <div class="lab-track mb-3"><div class="lab-fill" [style.width.%]="progressPct"></div></div>
+        <div class="flex justify-between text-secondary mb-1"><span>Whole sweep (it may finish earlier if a step fails)</span><span>{{ overallPct | number:'1.0-0' }}% · up to {{ leftMin }} min left</span></div>
+        <div class="lab-track"><div class="lab-fill" [style.width.%]="overallPct"></div></div>
+      } @else {
+        <div class="lab-track"><div class="lab-fill" style="width: 100%;"></div></div>
+      }
+      <p class="mb-0 mt-3 text-secondary">You can leave this page open in the background. Press <b>Stop and restore</b> below at any time.</p>
+    </div>
+  }
+
   <div class="card">
     <h2>Efficiency Lab</h2>
     <p class="mt-0 text-secondary">

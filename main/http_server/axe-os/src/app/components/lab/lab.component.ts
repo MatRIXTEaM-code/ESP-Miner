@@ -21,7 +21,17 @@ const HISTORY_MAX = 450; // 30 minutes at one sample per 4 s
   selector: 'app-lab',
   templateUrl: './lab.component.html',
   standalone: true,
-  imports: [CommonModule, FormsModule]
+  imports: [CommonModule, FormsModule],
+  styles: [`
+    @keyframes labPulse { 0% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.8); } 100% { opacity: 1; transform: scale(1); } }
+    @keyframes labStripes { from { background-position: 0 0; } to { background-position: 28px 0; } }
+    .lab-dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: #22c55e; animation: labPulse 1.2s ease-in-out infinite; }
+    .lab-track { height: 14px; background: var(--surface-border); border-radius: 7px; overflow: hidden; }
+    .lab-fill { height: 100%; border-radius: 7px; transition: width .9s linear;
+      background-color: var(--primary-color);
+      background-image: linear-gradient(45deg, rgba(255,255,255,.25) 25%, transparent 25%, transparent 50%, rgba(255,255,255,.25) 50%, rgba(255,255,255,.25) 75%, transparent 75%);
+      background-size: 28px 28px; animation: labStripes .8s linear infinite; }
+  `]
 })
 export class LabComponent implements OnInit, OnDestroy {
   public state!: LabState;
@@ -239,6 +249,48 @@ export class LabComponent implements OnInit, OnDestroy {
     const s = this.state;
     if (!s || !s.phaseSec) { return 0; }
     return Math.min(100, Math.max(0, ((this.now - s.phaseStart) / (s.phaseSec * 1000)) * 100));
+  }
+
+  public get phaseLabel(): string {
+    const p = this.state?.phase;
+    return p === 'settle' ? 'Settling (letting the miner stabilise)'
+      : p === 'measure' ? 'Measuring'
+      : p === 'restoring' ? 'Putting your original settings back'
+      : '';
+  }
+
+  /** Seconds left in the current phase. */
+  public get phaseLeftSec(): number {
+    const s = this.state;
+    if (!s || !s.phaseSec) { return 0; }
+    return Math.max(0, Math.round(s.phaseSec - (this.now - s.phaseStart) / 1000));
+  }
+
+  /** How far through the whole sweep we are (0-100). The sweep may stop early, so this is the most it can take. */
+  public get overallPct(): number {
+    const s = this.state;
+    if (!s || !s.total) { return 0; }
+    const pre = LAB_PRESETS[this.cfg.preset];
+    const stepSec = pre.settle + pre.measure;
+    const inPhase = Math.min(s.phaseSec, Math.max(0, (this.now - s.phaseStart) / 1000));
+    const within = s.phase === 'measure' ? pre.settle + inPhase : s.phase === 'settle' ? inPhase : 0;
+    return Math.min(100, ((s.idx * stepSec + within) / (s.total * stepSec)) * 100);
+  }
+
+  /** Most time left for the whole sweep, in minutes. */
+  public get leftMin(): number {
+    const s = this.state;
+    if (!s || !s.total) { return 0; }
+    const pre = LAB_PRESETS[this.cfg.preset];
+    const stepSec = pre.settle + pre.measure;
+    const afterThis = (s.total - s.idx - 1) * stepSec;
+    const thisStep = s.phase === 'settle' ? this.phaseLeftSec + pre.measure : s.phase === 'measure' ? this.phaseLeftSec : 0;
+    return Math.ceil((afterThis + thisStep) / 60);
+  }
+
+  public get isActive(): boolean {
+    const p = this.state?.phase;
+    return this.isRunning && (p === 'settle' || p === 'measure' || p === 'restoring');
   }
 
   public get monthlyCost(): number { return (this.live.watts / 1000) * 24 * 30 * this.price; }
