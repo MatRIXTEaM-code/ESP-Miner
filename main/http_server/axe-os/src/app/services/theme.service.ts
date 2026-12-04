@@ -14,8 +14,8 @@ export interface ThemeSettings {
 })
 export class ThemeService {
   private readonly mockSettings: ThemeSettings = {
-    colorScheme: 'dark',
-    primaryColor: '#F80421'
+    colorScheme: 'copyforge',
+    primaryColor: '#22D3EE'
   };
 
   private themeSettingsSubject = new BehaviorSubject<ThemeSettings>(this.mockSettings);

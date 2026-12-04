@@ -62,6 +62,22 @@
     --color-bg-hover: rgba(255, 255, 255, 0.05);
 }
 
+/* CopyForge: near-black navy and teal, cyan accent, thin bordered panels. */
+.theme-copyforge {
+    --color-bg-content: #070d14;
+    --color-bg-card: #0b1620;
+    --color-border-content: #2a5668;
+    --card-border: #1f4150;
+    --surface-border: #1a2c3a;
+    --color-text-main: #d6eaf0;
+    --color-text-secondary: #8aa5b3;
+    --color-mask-bg: rgba(0, 0, 0, 0.5);
+    --color-overlay-select-bg: #0f1c27;
+    --color-overlay-select-border: #1f4150;
+    --color-bg-hover: rgba(34, 211, 238, 0.08);
+    --border-radius: 2px;
+}
+
 .theme-white {
     /* Theme color variables for White Theme */
     --color-bg-content: #f8fafc;

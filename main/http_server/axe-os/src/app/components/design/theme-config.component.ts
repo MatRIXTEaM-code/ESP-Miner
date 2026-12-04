@@ -125,6 +125,13 @@ export class ThemeConfigComponent implements OnInit {
     config.colorScheme = scheme;
     this.layoutService.config.set(config);
 
+    // CopyForge is designed around its cyan accent, so choosing it also sets that accent
+    // (the accent can still be changed afterwards).
+    if (scheme === 'copyforge') {
+      this.currentColor = '#22D3EE';
+      document.documentElement.style.setProperty('--color-primary', this.currentColor);
+    }
+
     this.themeService.saveThemeSettings({ colorScheme: scheme, primaryColor: this.currentColor })
       .pipe(takeUntil(this.destroy$))
       .subscribe({

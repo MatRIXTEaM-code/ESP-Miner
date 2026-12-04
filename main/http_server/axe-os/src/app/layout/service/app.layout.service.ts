@@ -145,7 +145,7 @@ export class LayoutService {
         const root = document.documentElement;
 
         // Toggle theme CSS classes
-        root.classList.remove('theme-dark', 'theme-light', 'theme-white');
+        root.classList.remove('theme-dark', 'theme-light', 'theme-white', 'theme-copyforge');
         root.classList.add(`theme-${config.colorScheme}`);
 
         // Toggle dark-mode class for theme switching

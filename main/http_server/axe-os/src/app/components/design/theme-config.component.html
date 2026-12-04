@@ -4,6 +4,11 @@
       <h5 class="font-medium text-lg mb-2">Color Scheme</h5>
       <div class="flex gap-3">
         <div class="flex items-center">
+          <app-radio-button name="colorScheme" [value]="'copyforge'" [(ngModel)]="selectedScheme"
+            (onClick)="changeColorScheme('copyforge')" inputId="copyforge"></app-radio-button>
+          <label for="copyforge" class="ml-2 cursor-pointer">CopyForge</label>
+        </div>
+        <div class="flex items-center">
           <app-radio-button name="colorScheme" [value]="'dark'" [(ngModel)]="selectedScheme"
             (onClick)="changeColorScheme('dark')" inputId="dark"></app-radio-button>
           <label for="dark" class="ml-2 cursor-pointer">Dark</label>

@@ -3,8 +3,8 @@
 
 #include "esp_http_server.h"
 
-#define DEFAULT_THEME "dark"
-#define DEFAULT_COLOR "#F80421"
+#define DEFAULT_THEME "copyforge"
+#define DEFAULT_COLOR "#22D3EE"
 
 // Register theme API endpoints
 esp_err_t register_theme_api_endpoints(httpd_handle_t server, void* ctx);
