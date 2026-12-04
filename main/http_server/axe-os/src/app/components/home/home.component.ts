@@ -530,7 +530,18 @@ export class HomeComponent implements OnInit, OnDestroy {
       const borderColor = index === 0 
         ? baseColor 
         : `color-mix(in srgb, ${baseColor} ${100 - index * 15}%, ${mixColor} ${index * 15}%)`;
-      const backgroundColor = `color-mix(in srgb, ${borderColor}, transparent 81%)`;
+      const flat = `color-mix(in srgb, ${borderColor}, transparent 81%)`;
+      // Filled series fade from a strong tint at the line to clear at the bottom.
+      const backgroundColor: any = fill
+        ? (c: any) => {
+            const area = c.chart?.chartArea;
+            if (!area) { return flat; }
+            const g = c.chart.ctx.createLinearGradient(0, area.top, 0, area.bottom);
+            g.addColorStop(0, `color-mix(in srgb, ${borderColor}, transparent 45%)`);
+            g.addColorStop(1, `color-mix(in srgb, ${borderColor}, transparent 100%)`);
+            return g;
+          }
+        : flat;
 
       return {
         type: 'line',
@@ -539,10 +550,16 @@ export class HomeComponent implements OnInit, OnDestroy {
         fill,
         backgroundColor,
         borderColor,
-        tension: 0,
-        pointRadius: 2,
-        pointHoverRadius: 5,
-        borderWidth: 1,
+        tension: 0.4,
+        cubicInterpolationMode: 'monotone',
+        pointRadius: 0,
+        pointHoverRadius: 6,
+        pointHoverBorderWidth: 2,
+        pointHoverBackgroundColor: '#fff',
+        pointHoverBorderColor: borderColor,
+        borderWidth: 2.5,
+        borderJoinStyle: 'round',
+        glow: true,
         yAxisID,
         hidden: this.chartHiddenSensors[label] ?? DEFAULT_HIDDEN_SENSORS.has(labelKey)
       };
@@ -644,7 +661,12 @@ export class HomeComponent implements OnInit, OnDestroy {
           display: true,
           position: 'top',
           labels: {
-              color: textColorSecondary
+              color: textColorSecondary,
+              usePointStyle: true,
+              pointStyle: 'rectRounded',
+              boxWidth: 10,
+              boxHeight: 10,
+              padding: 16
           },
           onClick: (e: any, legendItem: any, legend: any) => {
             const index = legendItem.datasetIndex;
@@ -667,6 +689,13 @@ export class HomeComponent implements OnInit, OnDestroy {
           }
         },
         tooltip: {
+          backgroundColor: 'rgba(8, 16, 24, 0.92)',
+          borderColor: primaryColor,
+          borderWidth: 1,
+          cornerRadius: 10,
+          padding: 12,
+          boxPadding: 6,
+          usePointStyle: true,
           callbacks: {
             label: function (tooltipItem: any) {
               let label = tooltipItem.dataset.label || '';
@@ -738,7 +767,7 @@ export class HomeComponent implements OnInit, OnDestroy {
           grid: {
             color: surfaceBorder,
             drawBorder: false,
-            display: true
+            display: false
           }
         },
         y: {
@@ -754,7 +783,8 @@ export class HomeComponent implements OnInit, OnDestroy {
           },
           grid: {
             color: surfaceBorder,
-            drawBorder: false
+            drawBorder: false,
+            borderDash: [4, 6]
           },
           suggestedMax: 0
         },

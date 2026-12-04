@@ -3,6 +3,22 @@ import { Chart, registerables } from 'chart.js';
 
 Chart.register(...registerables);
 
+// Soft glow under lines of datasets flagged with `glow: true`.
+Chart.register({
+  id: 'bxGlow',
+  beforeDatasetDraw(chart: any, args: any) {
+    const ds: any = chart.data.datasets[args.index];
+    if (!ds?.glow) { return; }
+    const ctx = chart.ctx;
+    ctx.save();
+    ctx.shadowColor = typeof ds.borderColor === 'string' ? ds.borderColor : 'transparent';
+    ctx.shadowBlur = 12;
+  },
+  afterDatasetDraw(chart: any, args: any) {
+    if ((chart.data.datasets[args.index] as any)?.glow) { chart.ctx.restore(); }
+  }
+});
+
 @Component({
   selector: 'app-chart',
   template: `<div class="relative w-full h-full"><canvas #canvas></canvas></div>`,
