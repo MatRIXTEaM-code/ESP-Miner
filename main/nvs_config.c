@@ -127,6 +127,13 @@ static Settings settings[NVS_CONFIG_COUNT] = {
     [NVS_CONFIG_TPS546_SYNC_CONFIG]                    = {.nvs_key_name = "tps546_sync",    .type = TYPE_U16},
     [NVS_CONFIG_TPS546_FREQUENCY]                      = {.nvs_key_name = "tps546_freq",    .type = TYPE_U16},
     [NVS_CONFIG_NOMINAL_VOLTAGE]                       = {.nvs_key_name = "nominal_voltage", .type = TYPE_U16},
+
+    // OTP (TOTP login). No rest_name on purpose: these are never readable or writable through PATCH /api/system.
+    [NVS_CONFIG_OTP_ENABLED]                           = {.nvs_key_name = "otp_enabled",     .type = TYPE_BOOL},
+    [NVS_CONFIG_OTP_SECRET]                            = {.nvs_key_name = "otp_secret",      .type = TYPE_STR,   .default_value = {.str = ""}},
+    [NVS_CONFIG_OTP_SESSION_KEY]                       = {.nvs_key_name = "otp_sesskey",     .type = TYPE_STR,   .default_value = {.str = ""}},
+    [NVS_CONFIG_OTP_BOOT_ID]                           = {.nvs_key_name = "otp_boot_id",     .type = TYPE_U64},
+    [NVS_CONFIG_OTP_LAST_STEP]                         = {.nvs_key_name = "otp_last_step",   .type = TYPE_U64},
 };
 
 Settings *nvs_config_get_settings(NvsConfigKey key)

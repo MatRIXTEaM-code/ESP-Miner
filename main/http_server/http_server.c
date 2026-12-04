@@ -33,6 +33,8 @@
 #include "connect.h"
 #include "statistics_task.h"
 #include "theme_api.h"
+#include "otp_api.h"
+#include "otp/otp.h"
 #include "axe-os/api/system/asic_settings.h"
 #include "display.h"
 #include "mdns.h"
@@ -475,7 +477,7 @@ esp_err_t set_cors_headers(httpd_req_t * req)
         return ESP_FAIL;
     }
 
-    err = httpd_resp_set_hdr(req, "Access-Control-Allow-Headers", "Content-Type");
+    err = httpd_resp_set_hdr(req, "Access-Control-Allow-Headers", "Content-Type, X-TOTP, X-OTP-Session");
     if (err != ESP_OK) {
         return ESP_FAIL;
     }
@@ -1039,6 +1041,10 @@ static esp_err_t PATCH_update_settings(httpd_req_t * req)
         return httpd_resp_send_err(req, HTTPD_401_UNAUTHORIZED, "Unauthorized");
     }
 
+    if (otp_guard(req) != ESP_OK) {
+        return ESP_OK;
+    }
+
     // Set CORS headers
     if (set_cors_headers(req) != ESP_OK) {
         httpd_resp_send_500(req);
@@ -1160,6 +1166,10 @@ static esp_err_t POST_restart(httpd_req_t * req)
         return httpd_resp_send_err(req, HTTPD_401_UNAUTHORIZED, "Unauthorized");
     }
 
+    if (otp_guard(req) != ESP_OK) {
+        return ESP_OK;
+    }
+
     // Set CORS headers
     if (set_cors_headers(req) != ESP_OK) {
         httpd_resp_send_500(req);
@@ -1234,6 +1244,10 @@ static esp_err_t PUT_system_pool(httpd_req_t *req)
         return httpd_resp_send_err(req, HTTPD_401_UNAUTHORIZED, "Unauthorized");
     }
 
+    if (otp_guard(req) != ESP_OK) {
+        return ESP_OK;
+    }
+
     if (set_cors_headers(req) != ESP_OK) {
         httpd_resp_send_500(req);
         return ESP_OK;
@@ -1288,6 +1302,10 @@ static esp_err_t DELETE_system_pool(httpd_req_t *req)
         return httpd_resp_send_err(req, HTTPD_401_UNAUTHORIZED, "Unauthorized");
     }
 
+    if (otp_guard(req) != ESP_OK) {
+        return ESP_OK;
+    }
+
     if (set_cors_headers(req) != ESP_OK) {
         httpd_resp_send_500(req);
         return ESP_OK;
@@ -1330,6 +1348,10 @@ static esp_err_t POST_mining_pause(httpd_req_t * req)
         return httpd_resp_send_err(req, HTTPD_401_UNAUTHORIZED, "Unauthorized");
     }
 
+    if (otp_guard(req) != ESP_OK) {
+        return ESP_OK;
+    }
+
     if (set_cors_headers(req) != ESP_OK) {
         httpd_resp_send_500(req);
         return ESP_OK;
@@ -1354,6 +1376,10 @@ static esp_err_t POST_mining_resume(httpd_req_t * req)
 {
     if (is_network_allowed(req) != ESP_OK) {
         return httpd_resp_send_err(req, HTTPD_401_UNAUTHORIZED, "Unauthorized");
+    }
+
+    if (otp_guard(req) != ESP_OK) {
+        return ESP_OK;
     }
 
     if (set_cors_headers(req) != ESP_OK) {
@@ -1422,6 +1448,10 @@ static esp_err_t POST_system_boot(httpd_req_t *req)
 {
     if (is_network_allowed(req) != ESP_OK) {
         return httpd_resp_send_err(req, HTTPD_401_UNAUTHORIZED, "Unauthorized");
+    }
+
+    if (otp_guard(req) != ESP_OK) {
+        return ESP_OK;
     }
 
     // Set CORS headers
@@ -1661,6 +1691,10 @@ esp_err_t POST_WWW_update(httpd_req_t * req)
         return httpd_resp_send_err(req, HTTPD_401_UNAUTHORIZED, "Unauthorized");
     }
 
+    if (otp_guard(req) != ESP_OK) {
+        return ESP_OK;
+    }
+
     wifi_mode_t mode;
     esp_wifi_get_mode(&mode);
     if (mode == WIFI_MODE_AP || mode == WIFI_MODE_APSTA)
@@ -1745,6 +1779,10 @@ esp_err_t POST_OTA_update(httpd_req_t * req)
 {
     if (is_network_allowed(req) != ESP_OK) {
         return httpd_resp_send_err(req, HTTPD_401_UNAUTHORIZED, "Unauthorized");
+    }
+
+    if (otp_guard(req) != ESP_OK) {
+        return ESP_OK;
     }
 
     wifi_mode_t mode;
@@ -1852,7 +1890,7 @@ esp_err_t start_rest_server(GlobalState * global_state)
     config.uri_match_fn = httpd_uri_match_wildcard;
     config.stack_size = 8192;
     config.max_open_sockets = 20;
-    config.max_uri_handlers = 25;
+    config.max_uri_handlers = 40;
     config.close_fn = websocket_close_fn;
     config.lru_purge_enable = true;
     config.keep_alive_enable = true;
@@ -1881,6 +1919,9 @@ esp_err_t start_rest_server(GlobalState * global_state)
     
     // Register theme API endpoints
     ESP_ERROR_CHECK(register_theme_api_endpoints(server, rest_context));
+
+    // Register OTP (TOTP login) endpoints
+    ESP_ERROR_CHECK(register_otp_api_endpoints(server, rest_context, GLOBAL_STATE));
 
     /* URI handler for fetching system info */
     httpd_uri_t system_info_get_uri = {

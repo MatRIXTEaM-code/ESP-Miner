@@ -30,6 +30,7 @@
 #include "log_buffer.h"
 #include "setup_ble.h"
 #include "esp_ota_ops.h"
+#include "otp/otp.h"
 
 static GlobalState GLOBAL_STATE;
 
@@ -175,6 +176,9 @@ void app_main(void)
     SYSTEM_init_versions(&GLOBAL_STATE);
 
     if (!GLOBAL_STATE.SELF_TEST_MODULE.is_active) {
+        // load the TOTP login state before the API accepts requests
+        otp_init();
+
         // start the API for AxeOS
         start_rest_server(&GLOBAL_STATE);
     }

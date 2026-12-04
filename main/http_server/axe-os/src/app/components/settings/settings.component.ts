@@ -3,12 +3,13 @@ import { CommonModule } from '@angular/common';
 import { FormGroup } from '@angular/forms';
 import { Observable } from 'rxjs';
 import { EditComponent } from '../edit/edit.component';
+import { OtpSettingsComponent } from '../otp-settings/otp-settings.component';
 
 @Component({
     selector: 'app-settings',
     templateUrl: './settings.component.html',
     standalone: true,
-    imports: [CommonModule, EditComponent]
+    imports: [CommonModule, EditComponent, OtpSettingsComponent]
 })
 export class SettingsComponent implements AfterViewInit {
   form$!: Observable<FormGroup | null>;

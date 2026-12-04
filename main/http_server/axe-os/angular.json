@@ -19,7 +19,8 @@
           "options": {
             "allowedCommonJsDependencies": [
               "moment",
-              "gridstack"
+              "gridstack",
+              "qrcode"
             ],
             "outputPath": {
               "base": "dist/axe-os",

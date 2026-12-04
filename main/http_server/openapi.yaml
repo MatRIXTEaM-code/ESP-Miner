@@ -24,6 +24,63 @@ components:
       properties:
         message:
           type: string
+    OtpStatus:
+      type: object
+      required:
+        - enabled
+        - clockSynced
+      properties:
+        enabled:
+          type: boolean
+          description: Whether TOTP login is required for state changing API calls
+        clockSynced:
+          type: boolean
+          description: Whether the device clock is set. TOTP codes can only be checked once it is.
+    OtpEnrollment:
+      type: object
+      required:
+        - secret
+        - uri
+      properties:
+        secret:
+          type: string
+          description: Base32 TOTP secret (shown once, for manual entry in an authenticator app)
+        uri:
+          type: string
+          description: otpauth:// provisioning URI (render as a QR code)
+    OtpEnableRequest:
+      type: object
+      required:
+        - enabled
+      properties:
+        enabled:
+          type: boolean
+          description: "true: finish enrollment (needs a code from the new secret). false: disable OTP (needs a current code)."
+    OtpSession:
+      type: object
+      required:
+        - token
+        - ttlSeconds
+        - expiresAt
+      properties:
+        token:
+          type: string
+          description: Session token, send it as the X-OTP-Session header
+        ttlSeconds:
+          type: integer
+        expiresAt:
+          type: number
+          description: Expiry time in seconds since the Unix epoch
+    OtpError:
+      type: object
+      required:
+        - message
+      properties:
+        message:
+          type: string
+        otpRequired:
+          type: boolean
+          description: Present and true when the call needs an X-OTP-Session or X-TOTP header
     UpdateSettingsResponse:
       type: object
       properties:
@@ -1021,6 +1078,124 @@ components:
       description: Internal server error
 
 paths:
+  /api/otp/status:
+    get:
+      summary: OTP status
+      description: Reports whether TOTP login is enabled. Always readable.
+      operationId: getOtpStatus
+      tags:
+        - otp
+      responses:
+        '200':
+          description: OTP status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OtpStatus'
+        '401':
+          description: Unauthorized - Client not in allowed network range
+
+  /api/otp/enroll:
+    post:
+      summary: Start OTP enrollment
+      description: >
+        Creates a new pending TOTP secret and returns it. Nothing is stored until
+        the enrollment is confirmed with PATCH /api/otp. Only possible while OTP is disabled.
+      operationId: startOtpEnrollment
+      tags:
+        - otp
+      responses:
+        '200':
+          description: Pending secret and provisioning URI
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OtpEnrollment'
+        '401':
+          description: Unauthorized - Client not in allowed network range
+        '409':
+          description: OTP is already enabled
+
+  /api/otp:
+    patch:
+      summary: Enable or disable OTP
+      description: >
+        Needs a valid code in the X-TOTP header (session tokens are not accepted here).
+        With enabled=true the code must come from the secret returned by POST /api/otp/enroll.
+        With enabled=false the code must come from the current secret; the secret and all
+        sessions are wiped.
+      operationId: updateOtp
+      tags:
+        - otp
+      parameters:
+        - name: X-TOTP
+          in: header
+          required: true
+          schema:
+            type: string
+          description: Current 6 digit code
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OtpEnableRequest'
+      responses:
+        '200':
+          description: OTP state updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OtpStatus'
+        '400':
+          description: Invalid request
+        '401':
+          description: Missing or invalid code
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OtpError'
+        '409':
+          description: No enrollment in progress, already enabled, or not enabled
+        '429':
+          description: Too many failed attempts, blocked for 5 minutes
+        '503':
+          description: Device clock not synced yet
+
+  /api/otp/session:
+    post:
+      summary: Log in
+      description: Exchanges a valid TOTP code for a 24 hour session token.
+      operationId: createOtpSession
+      tags:
+        - otp
+      parameters:
+        - name: X-TOTP
+          in: header
+          required: true
+          schema:
+            type: string
+          description: Current 6 digit code
+      responses:
+        '200':
+          description: Session token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OtpSession'
+        '401':
+          description: Missing or invalid code
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OtpError'
+        '409':
+          description: OTP is not enabled
+        '429':
+          description: Too many failed attempts, blocked for 5 minutes
+        '503':
+          description: Device clock not synced yet
+
   /api/system/wifi/scan:
     get:
       summary: Scan for available WiFi networks

@@ -36,6 +36,11 @@ SRCS
     "./http_server/cjson_utils.c"
     "./http_server/system_api_json.c"
     "./http_server/theme_api.c"
+    "./http_server/otp_api.c"
+    "./otp/otp.c"
+    "./otp/otp_core.c"
+    "./otp/otp_sha1.c"
+    "./otp/otp_hmac.c"
     "./http_server/axe-os/api/system/asic_settings.c"
     "./self_test/self_test.c"
     "./tasks/stratum_v1_task.c"
@@ -101,6 +106,7 @@ PRIV_REQUIRES
     "tcp_transport"
     "esp_mm"
     "bt"
+    "mbedtls"
 
 EMBED_FILES "http_server/recovery_page.html"
 )

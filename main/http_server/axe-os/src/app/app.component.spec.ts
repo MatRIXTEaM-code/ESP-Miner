@@ -8,11 +8,12 @@ import { LocalStorageService } from './local-storage.service';
 import { provideHttpClient } from '@angular/common/http';
 import { provideToastr } from 'ngx-toastr';
 import { DialogListComponent } from './services/dialog.service';
+import { OtpLoginComponent } from './components/otp-login/otp-login.component';
 
 describe('AppComponent', () => {
   beforeEach(() => TestBed.configureTestingModule({
     imports: [RouterModule],
-    declarations: [AppComponent, SnowflakesComponent, DialogListComponent],
+    declarations: [AppComponent, SnowflakesComponent, DialogListComponent, OtpLoginComponent],
     providers: [
       provideRouter([]),
       LayoutService,

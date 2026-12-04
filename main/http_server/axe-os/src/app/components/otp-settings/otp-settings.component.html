@@ -1,0 +1,71 @@
+<div class="card">
+  <h2>Security</h2>
+
+  @switch (view) {
+    @case ('loading') {
+      <p>Loading...</p>
+    }
+
+    @case ('off') {
+      <p class="mt-0">
+        OTP login is <strong>off</strong>. Anyone on your network can change settings, restart the miner or flash firmware.
+        With OTP on, those actions need a 6 digit code from an authenticator app (Google Authenticator, Authy, 1Password, ...).
+      </p>
+      @if (status && !status.clockSynced) {
+        <p class="text-orange-500">
+          The miner clock is not synced yet. Setup needs the clock, so wait a minute after boot (and a working internet connection).
+        </p>
+      }
+      <button class="btn" type="button" (click)="startEnrollment()" [disabled]="busy">Set up OTP login</button>
+    }
+
+    @case ('enrolling') {
+      <p class="mt-0">1. Scan this QR code with your authenticator app.</p>
+      <div class="flex flex-col items-center gap-2 mb-4">
+        <img [src]="qrDataUrl" width="220" height="220" alt="OTP QR code" class="bg-white rounded" />
+        <small>Cannot scan? Enter this key manually:</small>
+        <code class="select-all break-all text-center">{{ enrollment?.secret }}</code>
+      </div>
+      <p>2. Enter the 6 digit code the app shows to finish.</p>
+      <div class="flex flex-col md:flex-row gap-3 md:items-center">
+        <input
+          class="input-text md:w-48 text-center text-xl tracking-widest"
+          type="text"
+          inputmode="numeric"
+          autocomplete="off"
+          maxlength="7"
+          placeholder="000000"
+          name="enrollCode"
+          [(ngModel)]="code"
+          (keyup.enter)="confirmEnrollment()" />
+        <button class="btn" type="button" (click)="confirmEnrollment()" [disabled]="busy">Enable</button>
+        <button class="btn btn-secondary" type="button" (click)="cancelEnrollment()" [disabled]="busy">Cancel</button>
+      </div>
+      <small class="block mt-3">
+        The key is sent to your browser over plain HTTP on your local network, so do this setup on a network you trust.
+        Keep a copy of the key somewhere safe: if you lose your authenticator, the key (or a re-flash of the miner) is the only way back in.
+      </small>
+    }
+
+    @case ('on') {
+      <p class="mt-0">
+        OTP login is <strong>on</strong>. Changes to settings, pools, restart and firmware updates need a code
+        (this browser stays signed in for 24 hours).
+      </p>
+      <p class="mb-2">To turn it off, enter a current code:</p>
+      <div class="flex flex-col md:flex-row gap-3 md:items-center">
+        <input
+          class="input-text md:w-48 text-center text-xl tracking-widest"
+          type="text"
+          inputmode="numeric"
+          autocomplete="off"
+          maxlength="7"
+          placeholder="000000"
+          name="disableCode"
+          [(ngModel)]="code"
+          (keyup.enter)="disable()" />
+        <button class="btn btn-danger" type="button" (click)="disable()" [disabled]="busy">Turn off OTP</button>
+      </div>
+    }
+  }
+</div>

@@ -4,6 +4,7 @@
 #include "nvs_config.h"
 #include "cJSON.h"
 #include "http_server.h"
+#include "otp_api.h"
 
 static const char *TAG = "theme_api";
 
@@ -41,6 +42,10 @@ static esp_err_t theme_post_handler(httpd_req_t *req)
 {
     if (is_network_allowed(req) != ESP_OK) {
         return httpd_resp_send_err(req, HTTPD_401_UNAUTHORIZED, "Unauthorized");
+    }
+
+    if (otp_guard(req) != ESP_OK) {
+        return ESP_OK;
     }
 
     set_cors_headers(req);
