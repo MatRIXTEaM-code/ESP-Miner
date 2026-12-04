@@ -1,0 +1,181 @@
+<div>
+  @if (pending && !isRunning) {
+    <div class="card" style="border-left: 4px solid var(--orange-500, #f97316);">
+      <b>A sweep did not finish.</b> The miner may still be on a test setting. Your starting values were
+      {{ pending.freq }} MHz / {{ pending.volt }} mV.
+      <div class="mt-2"><button class="btn" type="button" [disabled]="busy" (click)="restoreStart()">Restore them</button></div>
+    </div>
+  }
+  @if (offline) {
+    <div class="card text-orange-500">The miner is not answering right now.</div>
+  }
+
+  <div class="card">
+    <h2>Efficiency Lab</h2>
+    <p class="mt-0 text-secondary">
+      Finds the most efficient frequency and voltage for your miner. It steps <b>down</b> from your current settings, measures each step with the miner's own power sensor,
+      and stops as soon as hashrate falls, errors rise or it gets warm. It never goes above your starting values, and it puts them back at the end.
+    </p>
+    <div class="flex flex-wrap gap-4">
+      <div><span class="text-secondary">Power</span><br /><b>{{ live.watts | number:'1.1-1' }} W</b></div>
+      <div><span class="text-secondary">Hashrate (1 min)</span><br /><b>{{ live.ths | number:'1.2-2' }} TH/s</b></div>
+      <div><span class="text-secondary">Efficiency</span><br /><b>{{ live.jth > 0 ? (live.jth | number:'1.2-2') : '-' }} J/TH</b></div>
+      <div><span class="text-secondary">ASIC temp</span><br /><b>{{ live.temp | number:'1.0-1' }} °C</b></div>
+      <div><span class="text-secondary">VR temp</span><br /><b>{{ live.vr | number:'1.0-1' }} °C</b></div>
+      <div><span class="text-secondary">Rejects</span><br /><b>{{ live.rejPct | number:'1.2-2' }} %</b></div>
+      <div><span class="text-secondary">ASIC errors</span><br /><b>{{ live.hwErr !== undefined ? (live.hwErr | number:'1.2-2') : '-' }} %</b></div>
+      <div><span class="text-secondary">Electricity</span><br /><b>{{ currency }}{{ monthlyCost | number:'1.2-2' }} /month</b></div>
+    </div>
+    @if (start) {
+      <p class="mb-0 mt-3 text-secondary">
+        Running at <b>{{ start.frequency }} MHz / {{ start.coreVoltage }} mV</b>
+        @if (stock.freq) { · stock for {{ model }} is {{ stock.freq }} MHz / {{ stock.volt }} mV }
+        @if (stock.freq && !isRunning) { · <a href="javascript:void(0)" (click)="backToStock()">Back to stock</a> }
+      </p>
+    }
+    <div class="mt-3">
+      <label class="block mb-1" for="labPrice">Your electricity price ({{ currency }} per kWh)</label>
+      <input id="labPrice" class="input-text md:w-32" type="number" min="0" step="0.01" [(ngModel)]="price" name="labPrice" />
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Sweep setup</h2>
+    <div class="flex flex-wrap gap-2 mb-3">
+      <button class="btn" type="button" [class.opacity-50]="cfg.mode !== 'voltage'" [disabled]="isRunning" (click)="setMode('voltage')">Lower voltage</button>
+      <button class="btn" type="button" [class.opacity-50]="cfg.mode !== 'frequency'" [disabled]="isRunning" (click)="setMode('frequency')">Lower frequency</button>
+      <button class="btn" type="button" [class.opacity-50]="cfg.mode !== 'both'" [disabled]="isRunning" (click)="setMode('both')">Lower both</button>
+      <button class="btn" type="button" [class.opacity-50]="cfg.mode !== 'map'" [disabled]="isRunning" (click)="setMode('map')">Map</button>
+      <button class="btn" type="button" [class.opacity-50]="cfg.mode !== 'measure'" [disabled]="isRunning" (click)="setMode('measure')">Measure only</button>
+    </div>
+    <p class="mt-0 text-secondary">
+      @switch (cfg.mode) {
+        @case ('voltage') { Keeps your frequency and lowers the voltage step by step until it stops being stable. The usual best first test. }
+        @case ('frequency') { Keeps your voltage and lowers the frequency step by step. }
+        @case ('both') { Lowers frequency and voltage together at every step. }
+        @case ('map') { Tries three frequencies, and at each one lowers the voltage until it is no longer stable. Takes the longest. }
+        @case ('measure') { Only measures your current settings. Nothing is changed. }
+      }
+    </p>
+
+    <div class="flex flex-wrap gap-4 mb-3">
+      @if (cfg.mode === 'voltage' || cfg.mode === 'both' || cfg.mode === 'map') {
+        <div>
+          <label class="block mb-1" for="labStepMv">Voltage step (mV)</label>
+          <input id="labStepMv" class="input-text md:w-32" type="number" min="5" max="50" step="5" [(ngModel)]="cfg.stepMv" name="labStepMv" [disabled]="isRunning" />
+        </div>
+      }
+      @if (cfg.mode === 'frequency' || cfg.mode === 'both' || cfg.mode === 'map') {
+        <div>
+          <label class="block mb-1" for="labStepMhz">Frequency step (MHz)</label>
+          <input id="labStepMhz" class="input-text md:w-32" type="number" min="5" max="100" step="5" [(ngModel)]="cfg.stepMhz" name="labStepMhz" [disabled]="isRunning" />
+        </div>
+      }
+      <div>
+        <label class="block mb-1" for="labTemp">Stop if ASIC reaches (°C)</label>
+        <input id="labTemp" class="input-text md:w-32" type="number" min="40" max="75" step="1" [(ngModel)]="cfg.tempLimit" name="labTemp" [disabled]="isRunning" />
+        <small class="block mt-1 text-secondary">Never above {{ tempLimitEffective }} °C (the miner's own protection trips at {{ firmwareLimit }} °C)</small>
+      </div>
+    </div>
+
+    <div class="mb-3">
+      <label class="block mb-1" for="labPreset">Test length per step</label>
+      <select id="labPreset" class="input-text w-full md:w-96" [(ngModel)]="cfg.preset" name="labPreset" [disabled]="isRunning">
+        @for (k of presetKeys; track k) {
+          <option [value]="k">{{ presets[k].label }}</option>
+        }
+      </select>
+    </div>
+
+    @if (cfg.mode !== 'measure') {
+      <p class="text-secondary">
+        Plan: {{ plan.length }} step{{ plan.length === 1 ? '' : 's' }}, about {{ estimateMin }} minutes at most.
+        @if (plan.length > 0) { Lowest setting it will try: {{ plan[plan.length - 1].freq }} MHz / {{ plan[plan.length - 1].volt }} mV. }
+      </p>
+    }
+
+    @if (!isRunning) {
+      <button class="btn" type="button" (click)="begin()" [disabled]="!start || offline || busy">Start</button>
+    } @else {
+      <button class="btn" type="button" (click)="stop()">Stop and restore</button>
+    }
+
+    @if (state && state.phase !== 'idle') {
+      <div class="mt-3">
+        <b>{{ state.message }}</b>
+        @if (state.total > 0 && (state.phase === 'settle' || state.phase === 'measure')) {
+          <div class="text-secondary">Step {{ state.idx + 1 }} of {{ state.total }}
+            @if (state.step) { · {{ state.step.freq }} MHz / {{ state.step.volt }} mV }
+          </div>
+          <div style="height: 8px; background: var(--surface-border); border-radius: 4px; margin-top: 8px; overflow: hidden;">
+            <div [style.width.%]="progressPct" style="height: 100%; background: var(--primary-color);"></div>
+          </div>
+        }
+      </div>
+    }
+  </div>
+
+  <div class="card">
+    <div class="flex justify-between flex-wrap gap-2 mb-3">
+      <h2 class="mb-0">Results</h2>
+      @if (results.length) {
+        <div class="flex gap-2">
+          <button class="btn" type="button" (click)="downloadCsv()">Download CSV</button>
+          <button class="btn" type="button" (click)="clearResults()" [disabled]="isRunning">Clear</button>
+        </div>
+      }
+    </div>
+    @if (!results.length) {
+      <p class="mt-0">No results yet. Press Start above.</p>
+    } @else {
+      <div class="overflow-x-auto">
+        <table class="w-full" style="border-collapse: collapse;">
+          <thead>
+            <tr class="text-left text-secondary">
+              <th class="py-2 pr-3">Setting</th><th class="py-2 pr-3">Power</th><th class="py-2 pr-3">TH/s</th>
+              <th class="py-2 pr-3">J/TH</th><th class="py-2 pr-3">ASIC</th><th class="py-2 pr-3">Rejects</th>
+              <th class="py-2 pr-3">Result</th><th class="py-2"></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (r of results; track r.ts) {
+              <tr style="border-top: 1px solid var(--surface-border);" [style.font-weight]="isBest(r) ? '700' : '400'">
+                <td class="py-2 pr-3 whitespace-nowrap">{{ r.freq }} MHz / {{ r.volt }} mV @if (isBest(r)) { <span class="text-green-500"> ★ best</span> }</td>
+                <td class="py-2 pr-3">{{ r.watts | number:'1.1-1' }} W</td>
+                <td class="py-2 pr-3">{{ r.ths | number:'1.2-2' }}</td>
+                <td class="py-2 pr-3">{{ r.jth | number:'1.2-2' }}</td>
+                <td class="py-2 pr-3">{{ r.asicTemp | number:'1.0-0' }} °C</td>
+                <td class="py-2 pr-3">{{ r.rejPct | number:'1.1-1' }} %</td>
+                <td class="py-2 pr-3 whitespace-nowrap" [ngClass]="verdictClass(r.verdict)">{{ verdictText(r.verdict) }}</td>
+                <td class="py-2">
+                  @if ((r.verdict === 'ok' || r.verdict === 'baseline') && !isRunning) {
+                    <button class="btn" type="button" (click)="applyResult(r)" [disabled]="busy">Use</button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <p class="mb-0 mt-3 text-secondary">
+        Rows marked Stable stayed within a few percent of the expected hashrate with normal errors. Pick one with a little margin above the stable limit: running right at the edge can fail on a hotter day.
+      </p>
+    }
+  </div>
+
+  <div class="card">
+    <h2>Saved settings</h2>
+    <p class="mt-0 text-secondary">Save the current frequency and voltage under a name (kept in this browser), then switch back with one click.</p>
+    <div class="flex flex-wrap gap-2 mb-3">
+      <input class="input-text" type="text" [(ngModel)]="newName" name="labProfileName" placeholder="e.g. Quiet night" maxlength="30" />
+      <button class="btn" type="button" (click)="saveProfile()" [disabled]="!newName.trim() || !start">Save current</button>
+    </div>
+    @for (p of profiles; track p.name) {
+      <div class="flex flex-wrap items-center gap-3 mb-2">
+        <b>{{ p.name }}</b><span class="text-secondary">{{ p.freq }} MHz / {{ p.volt }} mV</span>
+        <button class="btn" type="button" (click)="useProfile(p)" [disabled]="isRunning || busy">Use</button>
+        <button class="btn" type="button" (click)="deleteProfile(p)">Delete</button>
+      </div>
+    }
+  </div>
+</div>
