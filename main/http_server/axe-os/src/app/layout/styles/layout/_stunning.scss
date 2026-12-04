@@ -77,6 +77,8 @@ body::after {
     animation: none;
 }
 .card .card::before { opacity: .25; }
+/* pop-up boxes are centred with a transform, so the card entrance animation must not touch them */
+.modal.card { animation: none; position: fixed; transform: translate3d(-50%, -50%, 0); }
 @keyframes cardIn {
     from { opacity: 0; transform: translateY(10px); }
     to   { opacity: 1; transform: none; }

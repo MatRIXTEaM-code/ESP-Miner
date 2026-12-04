@@ -1,9 +1,15 @@
 import { Component, OnInit, OnDestroy } from '@angular/core';
-import { Observable, Subject, merge, switchMap, map, shareReplay, timer, takeUntil, finalize } from 'rxjs';
+import { Observable, Subject, merge, switchMap, map, shareReplay, timer, takeUntil, finalize, forkJoin, catchError, of } from 'rxjs';
 import { SystemApiService } from 'src/app/services/system.service';
 import { LoadingService } from 'src/app/services/loading.service';
 import { LocalStorageService } from 'src/app/local-storage.service';
 import { ISystemScoreboardEntry } from 'src/models/ISystemScoreboard';
+
+export interface ScorePoint { x: number; y: number; r: number; best: boolean; label: string; }
+export interface ScoreStats {
+  best: number; count: number; average: number; median: number; lastHour: number; newestAgo: number;
+  netDiff: number; netPct: number; closeness: number; points: ScorePoint[]; tMin: number; tMax: number; yTicks: { y: number; label: string }[];
+}
 
 const SWARM_SORTING = 'SCOREBOARD_SORTING';
 
@@ -15,6 +21,9 @@ const SWARM_SORTING = 'SCOREBOARD_SORTING';
 })
 export class ScoreboardComponent implements OnInit, OnDestroy {
   public scoreboard$: Observable<ISystemScoreboardEntry[]>;
+  public stats$: Observable<ScoreStats | null>;
+  public readonly W = 800;
+  public readonly H = 220;
   public sortField: string = '';
   public sortDirection: 'asc' | 'desc' = 'asc';
 
@@ -33,19 +42,91 @@ export class ScoreboardComponent implements OnInit, OnDestroy {
     this.sortField = storedSorting.sortField;
     this.sortDirection = storedSorting.sortDirection;
 
-    this.scoreboard$ = merge(timer(0, 5000), this.refresh$).pipe(
-      switchMap(() => this.systemService.getScoreboard().pipe(
-        map(data => data.map((entry, index) => ({
-          ...entry,
-          rank: index,
-          since: (Date.now() / 1000) - entry.ntime
-        }))),
-        map(data => this.sortData(data, this.sortField, this.sortDirection)),
-        finalize(() => this.loadingService.loading$.next(false))
-      )),
+    const raw$ = merge(timer(0, 5000), this.refresh$).pipe(
+      switchMap(() => forkJoin({
+        data: this.systemService.getScoreboard(),
+        netDiff: this.systemService.getInfo().pipe(map(i => Number(i?.networkDifficulty) || 0), catchError(() => of(0)))
+      }).pipe(finalize(() => this.loadingService.loading$.next(false)))),
       shareReplay({refCount: true, bufferSize: 1}),
       takeUntil(this.destroy$)
     );
+
+    this.scoreboard$ = raw$.pipe(
+      map(({ data }) => data.map((entry, index) => ({
+        ...entry,
+        rank: index,
+        since: (Date.now() / 1000) - entry.ntime
+      }))),
+      map(data => this.sortData(data, this.sortField, this.sortDirection))
+    );
+
+    this.stats$ = raw$.pipe(map(({ data, netDiff }) => this.buildStats(data, netDiff)));
+  }
+
+  /** Rank-ordered copy (best first), independent of the table sorting. */
+  public top<T extends { difficulty: number }>(entries: T[]): T[] {
+    return [...entries].sort((a, b) => b.difficulty - a.difficulty).slice(0, 3);
+  }
+
+  /** Width of the little bar in the table: log scale relative to the best share. */
+  public bar(d: number, best: number): number {
+    if (!d || !best) { return 0; }
+    const lo = Math.log10(Math.max(1, best)) - 3;
+    return Math.max(4, Math.min(100, ((Math.log10(Math.max(1, d)) - lo) / (Math.log10(Math.max(1, best)) - lo)) * 100));
+  }
+
+  public ago(sec: number): string {
+    if (sec < 90) { return Math.max(0, Math.round(sec)) + ' s ago'; }
+    if (sec < 5400) { return Math.round(sec / 60) + ' min ago'; }
+    if (sec < 172800) { return (sec / 3600).toFixed(1) + ' h ago'; }
+    return Math.round(sec / 86400) + ' days ago';
+  }
+
+  private buildStats(data: { difficulty: number; ntime: number }[], netDiff: number): ScoreStats | null {
+    if (!data?.length) { return null; }
+    const now = Date.now() / 1000;
+    const diffs = data.map(d => d.difficulty).sort((a, b) => a - b);
+    const best = diffs[diffs.length - 1];
+    const sum = diffs.reduce((a, b) => a + b, 0);
+    const median = diffs[Math.floor(diffs.length / 2)];
+    const newest = Math.max(...data.map(d => d.ntime));
+    const tMin = Math.min(...data.map(d => d.ntime));
+    const tMax = Math.max(newest, tMin + 60);
+    const yMaxLog = Math.log10(best) + 0.25;
+    const yMinLog = Math.max(0, Math.floor(Math.log10(diffs[0])) - 0.2);
+    const PX = 50, PY = 12, w = this.W - PX - 14, h = this.H - PY - 28;
+    const points: ScorePoint[] = data.map(d => ({
+      x: PX + ((d.ntime - tMin) / (tMax - tMin)) * w,
+      y: PY + (1 - (Math.log10(d.difficulty) - yMinLog) / (yMaxLog - yMinLog)) * h,
+      r: d.difficulty === best ? 7 : 3.5 + 3 * ((Math.log10(d.difficulty) - yMinLog) / (yMaxLog - yMinLog)),
+      best: d.difficulty === best,
+      label: ''
+    }));
+    const yTicks: { y: number; label: string }[] = [];
+    for (let e = Math.ceil(yMinLog); e <= Math.floor(yMaxLog); e++) {
+      yTicks.push({ y: PY + (1 - (e - yMinLog) / (yMaxLog - yMinLog)) * h, label: this.fmt(Math.pow(10, e)) });
+    }
+    return {
+      best, count: data.length, average: sum / data.length, median,
+      lastHour: data.filter(d => now - d.ntime < 3600).length,
+      newestAgo: now - newest,
+      netDiff, netPct: netDiff > 0 ? (best / netDiff) * 100 : 0,
+      closeness: netDiff > 0 ? Math.min(100, (Math.log10(best) / Math.log10(netDiff)) * 100) : 0,
+      points, tMin, tMax, yTicks
+    };
+  }
+
+  public Date_now(): number { return Date.now(); }
+
+  public fmt(v: number): string {
+    const s = ['', 'K', 'M', 'G', 'T', 'P'];
+    const p = Math.max(0, Math.min(5, Math.floor(Math.log10(Math.max(1, v)) / 3)));
+    const x = v / Math.pow(1000, p);
+    return (p > 0 ? x.toFixed(x >= 100 ? 0 : 1) : x.toFixed(0)) + s[p];
+  }
+
+  public timeLabel(t: number): string {
+    return new Date(t * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   }
 
   sortBy(field: string) {

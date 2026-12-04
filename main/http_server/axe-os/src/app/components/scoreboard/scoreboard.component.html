@@ -1,55 +1,124 @@
-<div class="card">
-  <h2>Scoreboard</h2>
+<div class="sb">
+  <div class="card sb-head">
+    <div class="sb-title">
+      <h2>Scoreboard</h2>
+      <span class="sb-live"><i></i> live · refreshes every 5 s</span>
+    </div>
+    <p class="sb-sub">Your best shares since the miner started. The higher the difficulty, the closer that share came to being a full block.</p>
+  </div>
 
   @if (scoreboard$ | async; as scoreboard) {
-    <div class="mt-4 overflow-x-auto">
-      <table class="w-full">
-        <thead>
-          <tr>
-            @for (field of [
-              { label: 'Rank', name: 'rank' },
-              { label: 'Difficulty', name: 'difficulty' },
-              { label: 'Job ID', name: 'job_id' },
-              { label: 'ExtraNonce2', name: 'extranonce2' },
-              { label: 'Time', name: 'ntime' },
-              { label: 'Nonce', name: 'nonce' },
-              { label: 'Version Bits', name: 'version_bits' }
-              ]; track field) {
-              <th class="text-secondary font-medium">
-                <div class="flex items-center cursor-pointer select-none relative" (click)="sortBy(field.name)">
-                  <span class="pr-3">{{field.label}}</span>
-                                <i class="pi text-xs ml-2 absolute right-0" [ngClass]="{
-                                    'pi-sort-up-fill': sortField === field.name && sortDirection === 'asc',
-                                    'pi-sort-down-fill': sortField === field.name && sortDirection === 'desc'
-                                }"></i>
-                </div>
-              </th>
-            }
-            <th></th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (entry of scoreboard; track entry) {
-            <tr>
-              <td>
-                @if (entry.rank < 3) {
-                  <i class="pi pi-trophy" [ngStyle]="{
-                    'color': entry.rank === 0 ? 'gold' : entry.rank === 1 ? 'silver' : 'peru'
-                  }"></i>
-                } @else {
-                  <span class="text-secondary text-xs">{{ entry.rank + 1 }}</span>
-                }
-              </td>
-              <td appTooltip="{{ entry.difficulty }}" tooltipPosition="top" class="">{{ entry.difficulty | diffSuffix }}</td>
-              <td class="font-monospace">{{ entry.job_id }}</td>
-              <td class="font-monospace">{{ entry.extranonce2 }}</td>
-              <td appTooltip="{{ entry.since | dateAgo: {intervals: 2} }} ago" tooltipPosition="top">{{ entry.ntime * 1000 | date:'yyyy-MM-dd HH:mm:ss' }}</td>
-              <td class="font-monospace">{{ entry.nonce }}</td>
-              <td class="font-monospace">{{ entry.version_bits }}</td>
-            </tr>
+    @if (stats$ | async; as st) {
+
+      <!-- podium -->
+      <div class="sb-podium">
+        @for (e of top(scoreboard); track e.nonce + e.job_id + e.extranonce2; let i = $index) {
+          <div class="sb-pod" [class.p1]="i === 0" [class.p2]="i === 1" [class.p3]="i === 2">
+            <div class="sb-medal"><i class="pi pi-trophy"></i><span>{{ i + 1 }}</span></div>
+            <div class="sb-big">{{ e.difficulty | diffSuffix }}</div>
+            <div class="sb-meter"><span [style.width.%]="bar(e.difficulty, st.best)"></span></div>
+            <div class="sb-meta">{{ ago((Date_now() / 1000) - e.ntime) }}</div>
+            <div class="sb-meta mono">job {{ e.job_id }} · nonce {{ e.nonce }}</div>
+          </div>
+        }
+      </div>
+
+      <!-- stat tiles -->
+      <div class="sb-tiles">
+        <div class="sb-tile"><i class="pi pi-star-fill"></i><span>Best share</span><b>{{ st.best | diffSuffix }}</b></div>
+        <div class="sb-tile"><i class="pi pi-list"></i><span>Shares listed</span><b>{{ st.count }}</b></div>
+        <div class="sb-tile"><i class="pi pi-chart-bar"></i><span>Average</span><b>{{ st.average | diffSuffix }}</b></div>
+        <div class="sb-tile"><i class="pi pi-minus"></i><span>Median</span><b>{{ st.median | diffSuffix }}</b></div>
+        <div class="sb-tile"><i class="pi pi-clock"></i><span>Last hour</span><b>{{ st.lastHour }} <small>shares</small></b></div>
+        <div class="sb-tile"><i class="pi pi-bolt"></i><span>Newest</span><b>{{ ago(st.newestAgo) }}</b></div>
+      </div>
+
+      <!-- block closeness -->
+      @if (st.netDiff > 0) {
+        <div class="card sb-block">
+          <div class="sb-row"><h3>How close to a block?</h3><span class="sb-sub">network difficulty {{ st.netDiff | diffSuffix }}</span></div>
+          <div class="sb-track"><div class="sb-fill" [style.width.%]="st.closeness"></div><div class="sb-flag"><i class="pi pi-flag-fill"></i></div></div>
+          <div class="sb-row sb-sub">
+            <span>Your best is {{ st.best | diffSuffix }}, which is {{ st.closeness | number:'1.0-0' }}% of the way on a log scale</span>
+            <span>a block needs {{ st.netDiff | diffSuffix }} · you hold {{ st.netPct | number:'1.6-6' }}% of it</span>
+          </div>
+        </div>
+      }
+
+      <!-- scatter -->
+      <div class="card sb-chart">
+        <div class="sb-row"><h3>Shares over time</h3><span class="sb-sub">each dot is a share, height is difficulty (log scale), the big one is your best</span></div>
+        <svg [attr.viewBox]="'0 0 ' + W + ' ' + H" class="sb-svg" role="img" aria-label="Share difficulty over time">
+          <defs>
+            <radialGradient id="sbg"><stop offset="0%" stop-color="var(--color-primary,#22d3ee)" stop-opacity=".9"/><stop offset="100%" stop-color="var(--color-primary,#22d3ee)" stop-opacity="0"/></radialGradient>
+          </defs>
+          @for (t of st.yTicks; track t.label) {
+            <line [attr.x1]="50" [attr.x2]="W - 14" [attr.y1]="t.y" [attr.y2]="t.y" class="sb-grid" />
+            <text [attr.x]="44" [attr.y]="t.y + 4" class="sb-tick" text-anchor="end">{{ t.label }}</text>
           }
-        </tbody>
-      </table>
-    </div>
+          <text [attr.x]="50" [attr.y]="H - 8" class="sb-tick">{{ timeLabel(st.tMin) }}</text>
+          <text [attr.x]="W - 14" [attr.y]="H - 8" class="sb-tick" text-anchor="end">{{ timeLabel(st.tMax) }}</text>
+          @for (p of st.points; track $index) {
+            @if (p.best) { <circle [attr.cx]="p.x" [attr.cy]="p.y" r="22" fill="url(#sbg)" /> }
+            <circle [attr.cx]="p.x" [attr.cy]="p.y" [attr.r]="p.r" class="sb-dot" [class.best]="p.best" />
+          }
+        </svg>
+      </div>
+
+      <!-- table -->
+      <div class="card sb-tablecard">
+        <div class="sb-row"><h3>All shares</h3><span class="sb-sub">click a heading to sort</span></div>
+        <div class="overflow-x-auto">
+          <table class="w-full">
+            <thead>
+              <tr>
+                @for (field of [
+                  { label: 'Rank', name: 'rank' },
+                  { label: 'Difficulty', name: 'difficulty' },
+                  { label: 'Job ID', name: 'job_id' },
+                  { label: 'ExtraNonce2', name: 'extranonce2' },
+                  { label: 'Time', name: 'ntime' },
+                  { label: 'Nonce', name: 'nonce' },
+                  { label: 'Version Bits', name: 'version_bits' }
+                  ]; track field) {
+                  <th class="text-secondary font-medium">
+                    <div class="flex items-center cursor-pointer select-none relative" (click)="sortBy(field.name)">
+                      <span class="pr-3">{{field.label}}</span>
+                      <i class="pi text-xs ml-2 absolute right-0" [ngClass]="{
+                        'pi-sort-up-fill': sortField === field.name && sortDirection === 'asc',
+                        'pi-sort-down-fill': sortField === field.name && sortDirection === 'desc'
+                      }"></i>
+                    </div>
+                  </th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (entry of scoreboard; track entry) {
+                <tr [class.row-top]="entry.rank < 3">
+                  <td>
+                    @if (entry.rank < 3) {
+                      <i class="pi pi-trophy" [ngStyle]="{ 'color': entry.rank === 0 ? 'gold' : entry.rank === 1 ? 'silver' : 'peru' }"></i>
+                    } @else {
+                      <span class="text-secondary text-xs">{{ entry.rank + 1 }}</span>
+                    }
+                  </td>
+                  <td appTooltip="{{ entry.difficulty }}" tooltipPosition="top">
+                    <div class="sb-cell"><b>{{ entry.difficulty | diffSuffix }}</b><span class="sb-mini"><span [style.width.%]="bar(entry.difficulty, st.best)"></span></span></div>
+                  </td>
+                  <td class="font-monospace">{{ entry.job_id }}</td>
+                  <td class="font-monospace">{{ entry.extranonce2 }}</td>
+                  <td appTooltip="{{ entry.since | dateAgo: {intervals: 2} }} ago" tooltipPosition="top">{{ entry.ntime * 1000 | date:'yyyy-MM-dd HH:mm:ss' }}</td>
+                  <td class="font-monospace">{{ entry.nonce }}</td>
+                  <td class="font-monospace">{{ entry.version_bits }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    } @else {
+      <div class="card"><p class="sb-sub mb-0">No shares recorded yet. They appear here as soon as the miner finds good ones.</p></div>
+    }
   }
 </div>
