@@ -33,7 +33,7 @@
   background: linear-gradient(145deg, rgba(127,127,127,.12), rgba(127,127,127,.04)); border: 1px solid rgba(127,127,127,.22); transition: transform .15s, border-color .15s;
   &.wide { grid-column: span 2; }
   span { font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; opacity: .65; }
-  b { font-size: 1.15rem; color: var(--color-primary, #22d3ee); text-shadow: 0 0 12px color-mix(in srgb, var(--color-primary, #22d3ee) 50%, transparent); word-break: break-all; &.mono { font-family: monospace; } &.small { font-size: .95rem; } }
+  b { font-size: 1.15rem; color: var(--color-primary, #22d3ee); text-shadow: 0 0 12px color-mix(in srgb, var(--color-primary, #22d3ee) 50%, transparent); word-break: break-all; &.mono { font-family: monospace; font-size: .95rem; word-break: normal; white-space: nowrap; } &.small { font-size: .95rem; } }
   em { font-style: normal; font-size: .7rem; opacity: .5; }
   > i { position: absolute; right: .8rem; top: .8rem; opacity: .45; color: var(--color-primary, #22d3ee); }
   &.good b { color: #4ade80; text-shadow: 0 0 12px rgba(74,222,128,.5); } &.ok b { color: #facc15; text-shadow: none; } &.bad b { color: #f87171; text-shadow: none; } }
