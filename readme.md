@@ -11,7 +11,7 @@ esp-miner is open source ESP32 firmware for the [Bitaxe](https://github.com/bita
 ## About this fork (MatRIXTEaM)
 This is a community fork of [bitaxeorg/ESP-Miner](https://github.com/bitaxeorg/ESP-Miner) (base v2.15.4), tested on a Bitaxe Gamma. It is not affiliated with or supported by the upstream project. Everything here is open source under the same licence as upstream.
 
-Added in this fork: Discord/Slack alerts with daily and weekly digest, optional automation (all off by default), an Efficiency Lab for finding the lowest stable voltage, an event log, one-click diagnostics, a scoreboard, a Prometheus `/metrics` endpoint, OTP-protected changes, dashboard ring gauges and quick profiles, and a live Pool Status page.
+The extra features live on the [`matrix-release`](../../tree/matrix-release) branch (this `master` branch tracks upstream). Added there: Discord/Slack alerts with daily and weekly digest, optional automation (all off by default), an Efficiency Lab for finding the lowest stable voltage, an event log, one-click diagnostics, a scoreboard, a Prometheus `/metrics` endpoint, OTP-protected changes, dashboard ring gauges and quick profiles, and a live Pool Status page.
 
 Download a ready-to-flash `esp-miner.bin` from the [Releases](../../releases) page, then use AxeOS: Update > Update Firmware.
 
