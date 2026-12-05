@@ -23,6 +23,7 @@ import { EditComponent } from './components/edit/edit.component';
 import { PoolComponent } from './components/pool/pool.component';
 import { NetworkEditComponent } from './components/network-edit/network.edit.component';
 import { HomeComponent } from './components/home/home.component';
+import { PoolStatusComponent } from './components/pool-status/pool-status.component';
 import { DashRingsComponent } from './components/dash-rings/dash-rings.component';
 import { ModalComponent } from './components/modal/modal.component';
 import { TooltipIconComponent } from './components/tooltip-icon/tooltip-icon.component';
@@ -90,6 +91,7 @@ const components = [
     AppLayoutModule,
     TooltipDirective,
     DashRingsComponent,
+    PoolStatusComponent,
     CheckboxComponent,
     DropdownComponent,
     RadioButtonComponent,

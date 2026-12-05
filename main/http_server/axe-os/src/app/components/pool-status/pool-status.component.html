@@ -1,0 +1,43 @@
+@if (info) {
+  <div class="card ps-card mb-3">
+    <div class="ps-head">
+      <span class="ps-dot" [ngClass]="fallback ? 'ok' : 'good'"></span>
+      <div class="ps-title">
+        <b>{{ host }}</b>
+        <span>{{ fallback ? 'Fallback pool in use' : 'Primary pool' }} &middot; {{ info.poolConnectionInfo || 'connected' }}</span>
+      </div>
+    </div>
+
+    <div class="ps-grid">
+      <div class="ps-ring" [ngClass]="acceptCls">
+        <svg viewBox="0 0 100 100" role="img" aria-label="Share acceptance rate">
+          <circle cx="50" cy="50" r="40" class="r-bg" />
+          <circle cx="50" cy="50" r="40" class="r-fg" [attr.stroke-dasharray]="dash(acceptPct)" transform="rotate(-90 50 50)" />
+        </svg>
+        <div class="r-mid"><b>{{ acceptPct | number:'1.1-1' }}%</b><span>accepted</span></div>
+        <div class="r-sub">{{ accepted }} ok &middot; {{ rejected }} rejected</div>
+      </div>
+
+      <div class="ps-ping" [ngClass]="pingCls">
+        <div class="ps-label">Pool response</div>
+        <div class="ps-big">{{ ping }}<small> ms</small></div>
+        <svg viewBox="0 0 200 50" preserveAspectRatio="none" class="ps-spark" aria-hidden="true">
+          @if (path) {
+            <path [attr.d]="area" class="spark-area" />
+            <path [attr.d]="path" class="spark-line" />
+          }
+        </svg>
+        <div class="ps-label">{{ pings.length > 1 ? 'min ' + minPing + ' · avg ' + (avgPing | number:'1.0-0') + ' · max ' + maxPing + ' ms' : 'collecting…' }}</div>
+      </div>
+
+      <div class="ps-tiles">
+        <div class="ps-tile"><span>Pool difficulty</span><b>{{ poolDiff }}</b></div>
+        <div class="ps-tile"><span>Block height</span><b>{{ info.blockHeight || '-' }}</b></div>
+        <div class="ps-tile"><span>Network difficulty</span><b>{{ netDiff }}</b></div>
+        <div class="ps-tile"><span>Best share (run)</span><b>{{ bestSession }}</b></div>
+        <div class="ps-tile"><span>Best share (ever)</span><b>{{ best }}</b></div>
+        <div class="ps-tile"><span>Closest to a block</span><b>{{ blockPct | number:'1.4-4' }}%</b></div>
+      </div>
+    </div>
+  </div>
+}
