@@ -77,7 +77,10 @@ export class DashRingsComponent implements OnChanges {
 
   public get current(): string {
     const i = this.info;
-    return i ? `${Math.round(i.frequency)} MHz / ${Math.round(i.coreVoltage)} mV` : '';
+    if (!i) { return ''; }
+    // The dashboard hands us volts (its own mapping divides by 1000); the API itself uses mV.
+    const mv = i.coreVoltage > 0 && i.coreVoltage < 10 ? i.coreVoltage * 1000 : i.coreVoltage;
+    return `${Math.round(i.frequency)} MHz / ${Math.round(mv)} mV`;
   }
 
   public apply(): void {
