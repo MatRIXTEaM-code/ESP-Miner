@@ -138,11 +138,24 @@ static int post_text(const char *url, const char *level, const char *text)
     return status;
 }
 
+/* After a failed send, later sends wait 30 s, 1 min, 2 min ... up to 15 min, so an outage costs one note, not hundreds.
+ * The Test button always tries. */
+static int s_fail_streak = 0;
+static int s_skipped = 0;
+static int64_t s_next_try_us = 0;
+static bool s_force = false;
+
 static bool send_now(const char *level, const char *text, int *status_out)
 {
     char *url = nvs_config_get_string(NVS_CONFIG_ALERT_URL);
     int status = 0;
     s_url_empty = !(url && url[0]);
+    if (!s_force && s_fail_streak > 0 && esp_timer_get_time() < s_next_try_us) {
+        s_skipped++;
+        free(url);
+        if (status_out) { *status_out = 0; }
+        return false;
+    }
     if (url && url[0] && s_send_lock && xSemaphoreTake(s_send_lock, pdMS_TO_TICKS(15000)) == pdTRUE) {
         status = post_text(url, level, text);
         s_last_status = status;
@@ -153,14 +166,27 @@ static bool send_now(const char *level, const char *text, int *status_out)
     free(url);
     if (status_out) { *status_out = status; }
     bool ok = status >= 200 && status < 300;
-    if (!ok) {
+    if (ok) {
+        if (s_fail_streak > 0) {
+            event_log_add(EVENT_INFO, "Alerts are reaching Discord again (%d skipped meanwhile)", s_skipped);
+        }
+        s_fail_streak = 0;
+        s_skipped = 0;
+    } else {
         ESP_LOGW(TAG, "alert not delivered (status %d)", status);
-        if (status == 0) {
-            event_log_add(EVENT_WARN, "Alert not sent: %s (%s), free block %u B",
-                          (s_url_empty ? "no web address saved" : esp_err_to_name(s_last_err)), s_diag,
-                          (unsigned) heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
-        } else {
-            event_log_add(EVENT_WARN, "Alert not delivered (HTTP %d)", status);
+        if (s_fail_streak < 30) { s_fail_streak++; }
+        int shift = s_fail_streak > 6 ? 5 : s_fail_streak - 1;
+        int delay_s = 30 << shift;
+        if (delay_s > 900) { delay_s = 900; }
+        s_next_try_us = esp_timer_get_time() + (int64_t) delay_s * 1000000LL;
+        if (s_fail_streak == 1 || s_force) {
+            if (status == 0) {
+                event_log_add(EVENT_WARN, "Alert not sent: %s (%s), free block %u B. Will retry in %d s",
+                              (s_url_empty ? "no web address saved" : esp_err_to_name(s_last_err)), s_diag,
+                              (unsigned) heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL), delay_s);
+            } else {
+                event_log_add(EVENT_WARN, "Alert not delivered (HTTP %d). Will retry in %d s", status, delay_s);
+            }
         }
     }
     return ok;
@@ -168,7 +194,10 @@ static bool send_now(const char *level, const char *text, int *status_out)
 
 bool alerts_send_test(int *status_out)
 {
-    return send_now("info", "Test alert. If you can read this, alerts work.", status_out);
+    s_force = true;
+    bool ok = send_now("info", "Test alert. If you can read this, alerts work.", status_out);
+    s_force = false;
+    return ok;
 }
 
 static const char *level_name(uint8_t l) { return l == EVENT_ERROR ? "error" : l == EVENT_WARN ? "warning" : "info"; }

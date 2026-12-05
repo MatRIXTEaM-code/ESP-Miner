@@ -11,6 +11,9 @@ static const char *const RECOVERY_PREFIXES[] = {
     "Fan 1 is turning again",
     "Efficiency back to normal",
     "Hashing again",
+    "Back on the primary pool",
+    "Pool responses are normal again",
+    "New best share",
 };
 
 bool alert_rule_wanted(event_level_t level, const char *msg, int mode)
