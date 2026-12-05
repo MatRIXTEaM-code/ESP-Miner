@@ -9,6 +9,7 @@
 #include "esp_crt_bundle.h"
 #include "esp_http_client.h"
 #include "esp_heap_caps.h"
+#include "lwip/netdb.h"
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
@@ -56,6 +57,7 @@ static bool url_is_slack(const char *u)   { return strstr(u, "hooks.slack.com/")
 
 static esp_err_t s_last_err = ESP_OK;
 static bool s_url_empty = false;
+static char s_diag[80] = "";
 
 /* Returns the HTTP status, or 0 when the request could not be made. */
 static int post_text(const char *url, const char *level, const char *text)
@@ -101,9 +103,20 @@ static int post_text(const char *url, const char *level, const char *text)
     if (c) {
         esp_http_client_set_header(c, "Content-Type", "application/json");
         esp_http_client_set_post_field(c, body, (int) strlen(body));
+        s_diag[0] = '\0';
         s_last_err = esp_http_client_perform(c);
         if (s_last_err == ESP_OK) {
             status = esp_http_client_get_status_code(c);
+        } else {
+            int tls_code = 0, tls_flags = 0;
+            esp_http_client_get_and_clear_last_tls_error(c, &tls_code, &tls_flags);
+            int dns_ok = 0;
+            struct addrinfo hints = {.ai_family = AF_INET, .ai_socktype = SOCK_STREAM}, *res = NULL;
+            if (getaddrinfo("discord.com", "443", &hints, &res) == 0) { dns_ok = 1; }
+            if (res) { freeaddrinfo(res); }
+            snprintf(s_diag, sizeof(s_diag), "dns %s, tls 0x%x, cert flags 0x%x, errno %d",
+                     dns_ok ? "ok" : "failed", (unsigned) (tls_code < 0 ? -tls_code : tls_code),
+                     (unsigned) tls_flags, esp_http_client_get_errno(c));
         }
         esp_http_client_cleanup(c);
     }
@@ -129,8 +142,8 @@ static bool send_now(const char *level, const char *text, int *status_out)
     if (!ok) {
         ESP_LOGW(TAG, "alert not delivered (status %d)", status);
         if (status == 0) {
-            event_log_add(EVENT_WARN, "Alert not sent: %s, largest free block %u B",
-                          (s_url_empty ? "no web address saved" : esp_err_to_name(s_last_err)),
+            event_log_add(EVENT_WARN, "Alert not sent: %s (%s), free block %u B",
+                          (s_url_empty ? "no web address saved" : esp_err_to_name(s_last_err)), s_diag,
                           (unsigned) heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
         } else {
             event_log_add(EVENT_WARN, "Alert not delivered (HTTP %d)", status);
@@ -338,6 +351,9 @@ static void alerts_task(void *arg)
         while ((n = event_log_read(last_id, buf, BATCH, &newest)) > 0) {
             for (size_t i = 0; i < n; i++) {
                 last_id = buf[i].id;
+                if (strncmp(buf[i].msg, "Alert not ", 10) == 0) {
+                    continue;     /* our own failure notes: never alert on them, or a failure repeats forever */
+                }
                 if (strncmp(buf[i].msg, "Wi-Fi connection lost", 21) == 0) {
                     s_wifi_lost_us = esp_timer_get_time();
                 } else if (strncmp(buf[i].msg, "Wi-Fi connected", 15) == 0 && s_wifi_lost_us > 0) {
