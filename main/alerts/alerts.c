@@ -166,6 +166,8 @@ static void fmt_diff(double d, char *out, size_t n)
     snprintf(out, n, "%.2f%s", d, u);
 }
 
+static int64_t s_wifi_lost_us = 0;
+
 static void digest_sample(void)
 {
     if (!s_gs) { return; }
@@ -194,12 +196,17 @@ static void digest_send(void)
         }
     }
     uint32_t up = (uint32_t) s_gs->SYSTEM_MODULE.uptime_seconds;
-    char msg[256];
+    char eff[40] = "";
+    float hr = s_gs->SYSTEM_MODULE.hashrate_1h;
+    if (hr > 1.0f && s_gs->POWER_MANAGEMENT_MODULE.power > 0) {
+        snprintf(eff, sizeof(eff), ", %.1f J/TH", s_gs->POWER_MANAGEMENT_MODULE.power / (hr / 1000.0f));
+    }
+    char msg[280];
     snprintf(msg, sizeof(msg),
              "Daily digest: %llu shares accepted, %llu rejected. Best share this run %s. "
-             "Average chip temperature %.1f C. Hashrate (1h) %.0f GH/s. Uptime %uh %um. Restarts logged: %d.",
+             "Average chip temperature %.1f C. Hashrate (1h) %.0f GH/s%s. Uptime %uh %um. Restarts logged: %d.",
              (unsigned long long) dacc, (unsigned long long) drej, best,
-             s_temp_n ? s_temp_sum / s_temp_n : 0.0, (double) s_gs->SYSTEM_MODULE.hashrate_1h,
+             s_temp_n ? s_temp_sum / s_temp_n : 0.0, (double) s_gs->SYSTEM_MODULE.hashrate_1h, eff,
              (unsigned) (up / 3600), (unsigned) ((up % 3600) / 60), restarts);
     send_now("info", msg, NULL);
     s_base_acc = acc;
@@ -288,6 +295,20 @@ static void alerts_task(void *arg)
         while ((n = event_log_read(last_id, buf, BATCH, &newest)) > 0) {
             for (size_t i = 0; i < n; i++) {
                 last_id = buf[i].id;
+                if (strncmp(buf[i].msg, "Wi-Fi connection lost", 21) == 0) {
+                    s_wifi_lost_us = esp_timer_get_time();
+                } else if (strncmp(buf[i].msg, "Wi-Fi connected", 15) == 0 && s_wifi_lost_us > 0) {
+                    long secs = (long) ((esp_timer_get_time() - s_wifi_lost_us) / 1000000);
+                    s_wifi_lost_us = 0;
+                    if (secs >= 20 && !quiet && sent < MAX_PER_POLL) {
+                        char w[96];
+                        snprintf(w, sizeof(w), "Wi-Fi is back. It was down for about %ldm %lds.", secs / 60, secs % 60);
+                        send_now("info", w, NULL);
+                        sent++;
+                        vTaskDelay(pdMS_TO_TICKS(SEND_GAP_MS));
+                    }
+                    continue;
+                }
                 if (!alert_rule_wanted((event_level_t) buf[i].level, buf[i].msg, mode)) {
                     continue;
                 }
