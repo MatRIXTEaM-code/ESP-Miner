@@ -6,9 +6,11 @@ import { LocalStorageService } from 'src/app/local-storage.service';
 import { ISystemScoreboardEntry } from 'src/models/ISystemScoreboard';
 
 export interface ScorePoint { x: number; y: number; r: number; best: boolean; label: string; }
+export interface XTick { x: number; label: string; }
 export interface ScoreStats {
   best: number; count: number; average: number; median: number; lastHour: number; newestAgo: number;
   netDiff: number; netPct: number; closeness: number; points: ScorePoint[]; tMin: number; tMax: number; yTicks: { y: number; label: string }[];
+  xTicks: XTick[]; stepLine: string; stepArea: string; bestPt: ScorePoint | null; plotBottom: number;
 }
 
 const SWARM_SORTING = 'SCOREBOARD_SORTING';
@@ -98,7 +100,7 @@ export class ScoreboardComponent implements OnInit, OnDestroy {
     const points: ScorePoint[] = data.map(d => ({
       x: PX + ((d.ntime - tMin) / (tMax - tMin)) * w,
       y: PY + (1 - (Math.log10(d.difficulty) - yMinLog) / (yMaxLog - yMinLog)) * h,
-      r: d.difficulty === best ? 7 : 3.5 + 3 * ((Math.log10(d.difficulty) - yMinLog) / (yMaxLog - yMinLog)),
+      r: d.difficulty === best ? 5 : 2.6,
       best: d.difficulty === best,
       label: ''
     }));
@@ -106,7 +108,22 @@ export class ScoreboardComponent implements OnInit, OnDestroy {
     for (let e = Math.ceil(yMinLog); e <= Math.floor(yMaxLog); e++) {
       yTicks.push({ y: PY + (1 - (e - yMinLog) / (yMaxLog - yMinLog)) * h, label: this.fmt(Math.pow(10, e)) });
     }
+    // running best: a stepped line that only ever climbs
+    const sorted = [...points].sort((a, b) => a.x - b.x);
+    const right = this.W - 14, bottom = PY + h;
+    let stepLine = '', runY = Infinity;
+    for (const p of sorted) {
+      if (!stepLine) { stepLine = `M${p.x.toFixed(1)},${p.y.toFixed(1)}`; runY = p.y; }
+      else if (p.y < runY) { stepLine += ` H${p.x.toFixed(1)} V${p.y.toFixed(1)}`; runY = p.y; }
+    }
+    stepLine += ` H${right}`;
+    const stepArea = sorted.length ? `${stepLine} V${bottom} H${sorted[0].x.toFixed(1)} Z` : '';
+    const xTicks: XTick[] = [];
+    for (let i = 0; i <= 4; i++) {
+      xTicks.push({ x: PX + (w * i) / 4, label: this.timeLabel(tMin + ((tMax - tMin) * i) / 4) });
+    }
     return {
+      xTicks, stepLine, stepArea, plotBottom: bottom, bestPt: points.find(p => p.best) ?? null,
       best, count: data.length, average: sum / data.length, median,
       lastHour: data.filter(d => now - d.ntime < 3600).length,
       newestAgo: now - newest,

@@ -45,22 +45,40 @@
         </div>
       }
 
-      <!-- scatter -->
+      <!-- shares over time -->
       <div class="card sb-chart">
-        <div class="sb-row"><h3>Shares over time</h3><span class="sb-sub">each dot is a share, height is difficulty (log scale), the big one is your best</span></div>
+        <div class="sb-row">
+          <h3>Shares over time</h3>
+          <span class="sb-legend">
+            <span><i class="lg-dot"></i>Share</span>
+            <span><i class="lg-line"></i>Best so far</span>
+          </span>
+        </div>
         <svg [attr.viewBox]="'0 0 ' + W + ' ' + H" class="sb-svg" role="img" aria-label="Share difficulty over time">
           <defs>
-            <radialGradient id="sbg"><stop offset="0%" stop-color="var(--color-primary,#22d3ee)" stop-opacity=".9"/><stop offset="100%" stop-color="var(--color-primary,#22d3ee)" stop-opacity="0"/></radialGradient>
+            <linearGradient id="sbArea" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="var(--color-primary,#22d3ee)" stop-opacity=".12"/>
+              <stop offset="100%" stop-color="var(--color-primary,#22d3ee)" stop-opacity="0"/>
+            </linearGradient>
           </defs>
           @for (t of st.yTicks; track t.label) {
             <line [attr.x1]="50" [attr.x2]="W - 14" [attr.y1]="t.y" [attr.y2]="t.y" class="sb-grid" />
             <text [attr.x]="44" [attr.y]="t.y + 4" class="sb-tick" text-anchor="end">{{ t.label }}</text>
           }
-          <text [attr.x]="50" [attr.y]="H - 8" class="sb-tick">{{ timeLabel(st.tMin) }}</text>
-          <text [attr.x]="W - 14" [attr.y]="H - 8" class="sb-tick" text-anchor="end">{{ timeLabel(st.tMax) }}</text>
+          <line [attr.x1]="50" [attr.x2]="W - 14" [attr.y1]="st.plotBottom" [attr.y2]="st.plotBottom" class="sb-base" />
+          @for (x of st.xTicks; track $index) {
+            <text [attr.x]="x.x" [attr.y]="H - 8" class="sb-tick" [attr.text-anchor]="$first ? 'start' : ($last ? 'end' : 'middle')">{{ x.label }}</text>
+          }
+          <path [attr.d]="st.stepArea" fill="url(#sbArea)" />
+          <path [attr.d]="st.stepLine" class="sb-step" />
           @for (p of st.points; track $index) {
-            @if (p.best) { <circle [attr.cx]="p.x" [attr.cy]="p.y" r="22" fill="url(#sbg)" /> }
-            <circle [attr.cx]="p.x" [attr.cy]="p.y" [attr.r]="p.r" class="sb-dot" [class.best]="p.best" />
+            @if (!p.best) { <circle [attr.cx]="p.x" [attr.cy]="p.y" [attr.r]="p.r" class="sb-dot" /> }
+          }
+          @if (st.bestPt) {
+            <circle [attr.cx]="st.bestPt.x" [attr.cy]="st.bestPt.y" r="9" class="sb-ring" />
+            <circle [attr.cx]="st.bestPt.x" [attr.cy]="st.bestPt.y" r="4.5" class="sb-best" />
+            <text [attr.x]="st.bestPt.x > W / 2 ? st.bestPt.x - 14 : st.bestPt.x + 14" [attr.y]="st.bestPt.y < 24 ? st.bestPt.y + 22 : st.bestPt.y - 14"
+                  [attr.text-anchor]="st.bestPt.x > W / 2 ? 'end' : 'start'" class="sb-callout">Best {{ fmt(st.best) }}</text>
           }
         </svg>
       </div>

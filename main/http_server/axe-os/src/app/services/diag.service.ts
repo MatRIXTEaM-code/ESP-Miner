@@ -128,7 +128,7 @@ export class DiagService {
     L.push(`Shares accepted ${acc}   rejected ${rej} (${f(rejPct, 2)}%)   ASIC error ${f(info.errorPercentage, 2)}%   Best diff ${info.bestDiff}   Session best ${info.bestSessionDiff}`);
     (info.sharesRejectedReasons || []).forEach(r => L.push(`   reject: ${JSON.stringify(r)}`));
     if (info.hashrateMonitor?.asics?.length) {
-      L.push(`Per-ASIC errors: ${info.hashrateMonitor.asics.map((a, i) => `#${i + 1} ${a.errorCount} errors, total ${f(a.total, 1)}`).join('   ')}`);
+      L.push(`Per-ASIC errors: ${info.hashrateMonitor.asics.map((a, i) => `#${i + 1} ${a.errorCount} errors, ${f(a.total, 1)} GH/s`).join('   ')}`);
     }
     if (info.hardware_fault) { bad('Hardware', `Hardware fault: ${info.hardware_fault}`); }
     if (info.power_fault) { bad('Power', `Power fault: ${info.power_fault}`); }
