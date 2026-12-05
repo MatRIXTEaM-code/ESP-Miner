@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnDestroy, OnInit } from '@angular/core';
-import { Subscription } from 'rxjs';
+import { Subscription, catchError, of, switchMap, timer } from 'rxjs';
+import { SystemApiService } from 'src/app/services/system.service';
 import { SystemInfo } from 'src/app/generated/models';
 import { DiffSuffixPipe } from 'src/app/pipes/diff-suffix.pipe';
 import { LiveDataService } from 'src/app/services/live-data.service';
@@ -24,9 +25,13 @@ export class PoolStatusComponent implements OnInit, OnDestroy {
   public minPing = 0;
   public maxPing = 0;
   public avgPing = 0;
+  public bars: { h: number; acc: number; rej: number }[] = [];
+  public barMax = 0;
+  public lastShare = '';
   private sub?: Subscription;
+  private histSub?: Subscription;
 
-  constructor(private live: LiveDataService, private cdr: ChangeDetectorRef) {}
+  constructor(private live: LiveDataService, private cdr: ChangeDetectorRef, private system: SystemApiService) {}
 
   ngOnInit(): void {
     this.sub = this.live.info$.subscribe(i => {
@@ -38,9 +43,35 @@ export class PoolStatusComponent implements OnInit, OnDestroy {
       }
       this.cdr.markForCheck();
     });
+
+    this.histSub = timer(0, 30000).pipe(
+      switchMap(() => this.system.getShareHistory().pipe(catchError(() => of(null))))
+    ).subscribe(h => {
+      if (h && Array.isArray(h.accepted)) { this.buildBars(h.accepted, h.rejected || []); }
+      this.cdr.markForCheck();
+    });
   }
 
-  ngOnDestroy(): void { this.sub?.unsubscribe(); }
+  ngOnDestroy(): void { this.sub?.unsubscribe(); this.histSub?.unsubscribe(); }
+
+  /** Group the per-minute history into 10-minute bars, newest on the right. */
+  private buildBars(acc: number[], rej: number[]): void {
+    const n = acc.length;
+    if (n === 0) { this.bars = []; this.lastShare = ''; return; }
+    const GROUP = 10;
+    const out: { h: number; acc: number; rej: number }[] = [];
+    for (let end = n; end > 0; end -= GROUP) {
+      const start = Math.max(0, end - GROUP);
+      let a = 0, r = 0;
+      for (let i = start; i < end; i++) { a += Number(acc[i]) || 0; r += Number(rej[i]) || 0; }
+      out.unshift({ h: 0, acc: a, rej: r });
+    }
+    this.barMax = Math.max(1, ...out.map(b => b.acc + b.rej));
+    this.bars = out.map(b => ({ ...b, h: Math.round(((b.acc + b.rej) / this.barMax) * 100) }));
+    let ago = -1;
+    for (let i = n - 1; i >= 0; i--) { if ((Number(acc[i]) || 0) > 0) { ago = n - 1 - i; break; } }
+    this.lastShare = ago < 0 ? `none in the last ${n} min` : ago === 0 ? 'under a minute ago' : `${ago} min ago`;
+  }
 
   private buildPath(): void {
     const a = this.pings;

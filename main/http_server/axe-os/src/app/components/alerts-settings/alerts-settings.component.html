@@ -66,6 +66,10 @@
       <div class="mb-3">
         <label class="block mb-1" for="alertDg">Send at</label>
         <input id="alertDg" class="input-text md:w-40" type="time" [(ngModel)]="digestTime" name="alertDg" />
+        <label class="flex items-center gap-2 mt-2">
+          <input type="checkbox" [(ngModel)]="weeklyEnabled" name="alertWeekly" />
+          <span>Also send a weekly summary on Sundays</span>
+        </label>
         <small class="block mt-1 text-secondary">Needs alerts switched on. The first digest after a restart is sent the next day, so a reboot never sends one early.</small>
       </div>
     }

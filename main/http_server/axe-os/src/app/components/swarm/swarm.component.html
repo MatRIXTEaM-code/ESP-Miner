@@ -5,12 +5,13 @@
   @if (swarm.length) {
     <div class="flex flex-wrap -mx-2 mb-4">
       @for (metric of [
-        { label: 'Total Devices', value: swarm.length },
+        { label: 'Online', value: totals.online + ' of ' + swarm.length },
         { label: 'Total Hashrate', value: totals.hashRate | hashSuffix},
         { label: 'Total Power', value: (totals.power | number: '1.1-1')  + ' W' },
+        { label: 'Fleet Efficiency', value: (totals.efficiency | number: '1.1-1') + ' J/TH' },
         { label: 'Best Diff', value: totals.bestDiff | diffSuffix }
         ]; track metric) {
-        <div class="w-1/2 xl:w-1/4 px-2 mb-4">
+        <div class="w-1/2 xl:w-1/5 px-2 mb-4">
           <div class="card flex flex-col mb-0 h-full">
             <span class="text-secondary font-medium mb-3">{{metric.label}}</span>
             <div class="font-medium text-2xl">{{metric.value}}</div>

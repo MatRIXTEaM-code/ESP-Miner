@@ -39,5 +39,22 @@
         <div class="ps-tile"><span>Closest to a block</span><b>{{ blockPct | number:'1.4-4' }}%</b></div>
       </div>
     </div>
+
+    @if (bars.length) {
+      <div class="ps-bars">
+        <div class="ps-bars-head">
+          <span>Shares per 10 minutes</span>
+          <span>Last share: <b>{{ lastShare }}</b></span>
+        </div>
+        <div class="ps-bars-row">
+          @for (b of bars; track $index) {
+            <div class="ps-bar" [attr.title]="b.acc + ' accepted, ' + b.rej + ' rejected'">
+              <div class="ps-bar-fill" [style.height.%]="b.h"><div class="ps-bar-rej" [style.height.%]="b.rej > 0 ? (b.rej / (b.acc + b.rej)) * 100 : 0"></div></div>
+            </div>
+          }
+        </div>
+        <div class="ps-bars-foot"><span>older</span><span>now</span></div>
+      </div>
+    }
   </div>
 }

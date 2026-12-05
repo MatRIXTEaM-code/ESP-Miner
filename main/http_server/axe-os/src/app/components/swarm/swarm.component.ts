@@ -66,7 +66,7 @@ export class SwarmComponent implements OnInit, OnDestroy {
   public refreshIntervalTime = 30;
   public refreshTimeSet = 30;
 
-  public totals: { hashRate: number; power: number; bestDiff: number } = { hashRate: 0, power: 0, bestDiff: 0 };
+  public totals: { hashRate: number; power: number; bestDiff: number; online: number; efficiency: number } = { hashRate: 0, power: 0, bestDiff: 0, online: 0, efficiency: 0 };
 
   public isRefreshing = false;
 
@@ -553,6 +553,8 @@ private isIpAddress(value: string): boolean {
     this.totals.hashRate = this.swarm.reduce((sum, axe) => sum + (axe.hashRate || 0), 0);
     this.totals.power = this.swarm.reduce((sum, axe) => sum + (axe.power || 0), 0);
     this.totals.bestDiff = this.swarm.reduce((max, axe) => Math.max(max, axe.bestDiff || 0), 0);
+    this.totals.online = this.swarm.filter(axe => axe && axe.hashRate > 0).length;
+    this.totals.efficiency = this.totals.hashRate > 0 ? this.totals.power / (this.totals.hashRate / 1000) : 0;
   }
 
   get deviceFamilies(): SwarmDevice[] {

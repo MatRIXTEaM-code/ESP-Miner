@@ -155,6 +155,9 @@ static double s_temp_sum = 0;
 static uint32_t s_temp_n = 0;
 static uint64_t s_base_acc = 0, s_base_rej = 0;
 static int s_digest_yday = -1;
+static double s_wtemp_sum = 0;
+static uint32_t s_wtemp_n = 0;
+static uint64_t s_wbase_acc = 0, s_wbase_rej = 0;
 
 static void fmt_diff(double d, char *out, size_t n)
 {
@@ -172,7 +175,7 @@ static void digest_sample(void)
 {
     if (!s_gs) { return; }
     float t = s_gs->POWER_MANAGEMENT_MODULE.chip_temp_avg;
-    if (t > 0 && t < 150) { s_temp_sum += t; s_temp_n++; }
+    if (t > 0 && t < 150) { s_temp_sum += t; s_temp_n++; s_wtemp_sum += t; s_wtemp_n++; }
 }
 
 static void digest_send(void)
@@ -215,6 +218,29 @@ static void digest_send(void)
     s_temp_n = 0;
 }
 
+
+static void weekly_send(void)
+{
+    uint64_t acc = s_gs->SYSTEM_MODULE.shares_accepted;
+    uint64_t rej = s_gs->SYSTEM_MODULE.shares_rejected;
+    uint64_t dacc = acc >= s_wbase_acc ? acc - s_wbase_acc : acc;
+    uint64_t drej = rej >= s_wbase_rej ? rej - s_wbase_rej : rej;
+    char best[24];
+    fmt_diff((double) s_gs->SYSTEM_MODULE.best_session_nonce_diff, best, sizeof(best));
+    uint32_t up = (uint32_t) s_gs->SYSTEM_MODULE.uptime_seconds;
+    char msg[256];
+    snprintf(msg, sizeof(msg),
+             "Weekly summary (since the miner last restarted, up to 7 days): %llu shares accepted, %llu rejected. "
+             "Best share this run %s. Average chip temperature %.1f C. Running for %ud %uh.",
+             (unsigned long long) dacc, (unsigned long long) drej, best,
+             s_wtemp_n ? s_wtemp_sum / s_wtemp_n : 0.0, (unsigned) (up / 86400), (unsigned) ((up % 86400) / 3600));
+    send_now("info", msg, NULL);
+    s_wbase_acc = acc;
+    s_wbase_rej = rej;
+    s_wtemp_sum = 0;
+    s_wtemp_n = 0;
+}
+
 static void digest_tick(void)
 {
     digest_sample();
@@ -233,6 +259,10 @@ static void digest_tick(void)
     if (past && s_digest_yday != lt.tm_yday) {
         s_digest_yday = lt.tm_yday;
         digest_send();
+        if (lt.tm_wday == 0 && nvs_config_get_bool(NVS_CONFIG_ALERT_WEEKLY)) {
+            vTaskDelay(pdMS_TO_TICKS(SEND_GAP_MS));
+            weekly_send();
+        }
     } else if (!past && s_digest_yday != -2 && s_digest_yday == lt.tm_yday) {
         s_digest_yday = -2; /* a new day started; wait for the time */
     }
