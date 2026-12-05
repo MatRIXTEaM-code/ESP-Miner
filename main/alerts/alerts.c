@@ -55,6 +55,8 @@ void alerts_apply_timezone(void)
 static bool url_is_discord(const char *u) { return strstr(u, "discord.com/api/webhooks") || strstr(u, "discordapp.com/api/webhooks"); }
 static bool url_is_slack(const char *u)   { return strstr(u, "hooks.slack.com/"); }
 
+extern const char google_roots_pem_start[] asm("_binary_google_roots_pem_start");
+
 static esp_err_t s_last_err = ESP_OK;
 static bool s_url_empty = false;
 static char s_diag[80] = "";
@@ -90,35 +92,47 @@ static int post_text(const char *url, const char *level, const char *text)
         return 0;
     }
 
-    esp_http_client_config_t cfg = {
-        .url = url,
-        .method = HTTP_METHOD_POST,
-        .timeout_ms = 8000,
-        .crt_bundle_attach = esp_crt_bundle_attach,
-        .buffer_size = 1024,
-        .buffer_size_tx = 1024,
-    };
     int status = 0;
-    esp_http_client_handle_t c = esp_http_client_init(&cfg);
-    if (c) {
-        esp_http_client_set_header(c, "Content-Type", "application/json");
-        esp_http_client_set_post_field(c, body, (int) strlen(body));
-        s_diag[0] = '\0';
-        s_last_err = esp_http_client_perform(c);
-        if (s_last_err == ESP_OK) {
-            status = esp_http_client_get_status_code(c);
-        } else {
-            int tls_code = 0, tls_flags = 0;
-            esp_http_client_get_and_clear_last_tls_error(c, &tls_code, &tls_flags);
-            int dns_ok = 0;
-            struct addrinfo hints = {.ai_family = AF_INET, .ai_socktype = SOCK_STREAM}, *res = NULL;
-            if (getaddrinfo("discord.com", "443", &hints, &res) == 0) { dns_ok = 1; }
-            if (res) { freeaddrinfo(res); }
-            snprintf(s_diag, sizeof(s_diag), "dns %s, tls 0x%x, cert flags 0x%x, errno %d",
-                     dns_ok ? "ok" : "failed", (unsigned) (tls_code < 0 ? -tls_code : tls_code),
-                     (unsigned) tls_flags, esp_http_client_get_errno(c));
+    /* Discord sits behind Cloudflare, which serves Google Trust Services chains that include a cross-signed root
+     * the pinned bundle does not hold. For Discord, trust Google's own roots first, then fall back to the bundle. */
+    for (int attempt = 0; attempt < 2 && status == 0; attempt++) {
+        bool pinned = (attempt == 0) && url_is_discord(url);
+        if (attempt == 1 && !url_is_discord(url)) {
+            break;
         }
-        esp_http_client_cleanup(c);
+        esp_http_client_config_t cfg = {
+            .url = url,
+            .method = HTTP_METHOD_POST,
+            .timeout_ms = 8000,
+            .buffer_size = 1024,
+            .buffer_size_tx = 1024,
+        };
+        if (pinned) {
+            cfg.cert_pem = (const char *) google_roots_pem_start;
+        } else {
+            cfg.crt_bundle_attach = esp_crt_bundle_attach;
+        }
+        esp_http_client_handle_t c = esp_http_client_init(&cfg);
+        if (c) {
+            esp_http_client_set_header(c, "Content-Type", "application/json");
+            esp_http_client_set_post_field(c, body, (int) strlen(body));
+            s_diag[0] = '\0';
+            s_last_err = esp_http_client_perform(c);
+            if (s_last_err == ESP_OK) {
+                status = esp_http_client_get_status_code(c);
+            } else {
+                int tls_code = 0, tls_flags = 0;
+                esp_http_client_get_and_clear_last_tls_error(c, &tls_code, &tls_flags);
+                int dns_ok = 0;
+                struct addrinfo hints = {.ai_family = AF_INET, .ai_socktype = SOCK_STREAM}, *res = NULL;
+                if (getaddrinfo("discord.com", "443", &hints, &res) == 0) { dns_ok = 1; }
+                if (res) { freeaddrinfo(res); }
+                snprintf(s_diag, sizeof(s_diag), "%s, dns %s, tls 0x%x, flags 0x%x",
+                         pinned ? "google roots" : "bundle", dns_ok ? "ok" : "failed",
+                         (unsigned) (tls_code < 0 ? -tls_code : tls_code), (unsigned) tls_flags);
+            }
+            esp_http_client_cleanup(c);
+        }
     }
     free(body);
     return status;
