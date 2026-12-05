@@ -111,7 +111,7 @@ export class LabService {
   }
 
   private saveResults(): void {
-    try { localStorage.setItem(LS_RESULTS, JSON.stringify(this.results$.value.slice(-200))); } catch { /* ignore */ }
+    try { localStorage.setItem(LS_RESULTS, JSON.stringify(this.results$.value.slice(-2000))); } catch { /* ignore */ }
   }
 
   public clearResults(): void {
@@ -143,7 +143,7 @@ export class LabService {
         }
       }
     } else if (cfg.mode === 'voltage') {
-      for (let v = s.coreVoltage - cfg.stepMv; v >= vFloor && plan.length < 12; v -= cfg.stepMv) {
+      for (let v = s.coreVoltage - cfg.stepMv; v >= vFloor && plan.length < 40; v -= cfg.stepMv) {
         plan.push({ freq: s.frequency, volt: v });
       }
     } else if (cfg.mode === 'both') {

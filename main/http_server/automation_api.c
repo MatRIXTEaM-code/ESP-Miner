@@ -57,6 +57,8 @@ static esp_err_t GET_automation(httpd_req_t *req)
     cJSON_AddBoolToObject(root, "govEnabled", nvs_config_get_bool(NVS_CONFIG_AUTO_GOV_EN));
     cJSON_AddNumberToObject(root, "govTemp", nvs_config_get_u16(NVS_CONFIG_AUTO_GOV_TEMP));
     cJSON_AddBoolToObject(root, "govActive", automation_governor_active());
+    cJSON_AddBoolToObject(root, "capEnabled", nvs_config_get_bool(NVS_CONFIG_AUTO_CAP_EN));
+    cJSON_AddNumberToObject(root, "capWatts", nvs_config_get_u16(NVS_CONFIG_AUTO_CAP_W));
     cJSON_AddBoolToObject(root, "clockValid", time(NULL) >= 1735689600);
     return send_json(req, "200 OK", root);
 }
@@ -97,9 +99,11 @@ static esp_err_t PATCH_automation(httpd_req_t *req)
     const cJSON *eco_v = cJSON_GetObjectItem(json, "ecoVoltage");
     const cJSON *gov_en = cJSON_GetObjectItem(json, "govEnabled");
     const cJSON *gov_t = cJSON_GetObjectItem(json, "govTemp");
+    const cJSON *cap_en = cJSON_GetObjectItem(json, "capEnabled");
+    const cJSON *cap_w = cJSON_GetObjectItem(json, "capWatts");
 
     const char *err = NULL;
-    if ((hang_en && !cJSON_IsBool(hang_en)) || (eco_en && !cJSON_IsBool(eco_en)) || (gov_en && !cJSON_IsBool(gov_en))) {
+    if ((hang_en && !cJSON_IsBool(hang_en)) || (eco_en && !cJSON_IsBool(eco_en)) || (gov_en && !cJSON_IsBool(gov_en)) || (cap_en && !cJSON_IsBool(cap_en))) {
         err = "Expected true or false";
     } else if (hang_min && !num_in(hang_min, 5, 240)) {
         err = "Restart time must be between 5 and 240 minutes";
@@ -111,6 +115,12 @@ static esp_err_t PATCH_automation(httpd_req_t *req)
         err = "Eco voltage must be 0 (unchanged) or between 800 and 1500 mV";
     } else if (gov_t && !num_in(gov_t, 55, 80)) {
         err = "Temperature limit must be between 55 and 80 C";
+    } else if (cap_w && !(num_in(cap_w, 0, 0) || num_in(cap_w, 5, 60))) {
+        err = "Power cap must be between 5 and 60 W";
+    } else if (cJSON_IsTrue(cap_en) && !cap_w && nvs_config_get_u16(NVS_CONFIG_AUTO_CAP_W) < 5) {
+        err = "Set a power cap in watts first";
+    } else if (cJSON_IsTrue(cap_en) && cap_w && cap_w->valuedouble < 5) {
+        err = "Set a power cap in watts first";
     } else if (cJSON_IsTrue(eco_en)) {
         /* Needs either a lower frequency or a lower voltage, otherwise it would do nothing. */
         float f = eco_f ? (float) eco_f->valuedouble : nvs_config_get_float(NVS_CONFIG_AUTO_ECO_FREQ);
@@ -129,6 +139,8 @@ static esp_err_t PATCH_automation(httpd_req_t *req)
     if (eco_e) { nvs_config_set_u16(NVS_CONFIG_AUTO_ECO_END, (uint16_t) eco_e->valuedouble); }
     if (eco_f) { nvs_config_set_float(NVS_CONFIG_AUTO_ECO_FREQ, (float) eco_f->valuedouble); }
     if (eco_v) { nvs_config_set_u16(NVS_CONFIG_AUTO_ECO_VOLT, (uint16_t) eco_v->valuedouble); }
+    if (cap_w) { nvs_config_set_u16(NVS_CONFIG_AUTO_CAP_W, (uint16_t) cap_w->valuedouble); }
+    if (cap_en) { nvs_config_set_bool(NVS_CONFIG_AUTO_CAP_EN, cJSON_IsTrue(cap_en)); }
     if (gov_t) { nvs_config_set_u16(NVS_CONFIG_AUTO_GOV_TEMP, (uint16_t) gov_t->valuedouble); }
     if (hang_en) { nvs_config_set_bool(NVS_CONFIG_AUTO_HANG_EN, cJSON_IsTrue(hang_en)); }
     if (eco_en) { nvs_config_set_bool(NVS_CONFIG_AUTO_ECO_EN, cJSON_IsTrue(eco_en)); }

@@ -94,42 +94,56 @@ static void governor_tick(void)
 {
     float saved = nvs_config_get_float(NVS_CONFIG_AUTO_GOV_BF);
     float cur = nvs_config_get_float(NVS_CONFIG_ASIC_FREQUENCY);
-    bool enabled = nvs_config_get_bool(NVS_CONFIG_AUTO_GOV_EN);
+    bool gov_en = nvs_config_get_bool(NVS_CONFIG_AUTO_GOV_EN);
+    bool cap_en = nvs_config_get_bool(NVS_CONFIG_AUTO_CAP_EN);
+    float cap_w = (float) nvs_config_get_u16(NVS_CONFIG_AUTO_CAP_W);
+    if (cap_w < 5.0f) { cap_en = false; }
+    bool enabled = gov_en || cap_en;
 
     if (!enabled || nvs_config_get_bool(NVS_CONFIG_AUTO_ECO_ACTIVE)) {
         if (!enabled && saved > 0.0f) {
             nvs_config_set_float(NVS_CONFIG_ASIC_FREQUENCY, saved);
             nvs_config_set_float(NVS_CONFIG_AUTO_GOV_BF, 0.0f);
-            event_log_add(EVENT_INFO, "Thermal governor off: back to %.0f MHz", saved);
+            event_log_add(EVENT_INFO, "Thermal governor / power cap off: back to %.0f MHz", saved);
         }
         s_gov_hot = 0;
         return;
     }
     float temp = s_gs->POWER_MANAGEMENT_MODULE.chip_temp_avg;
-    if (temp <= 0.0f || cur <= 0.0f) {
+    float power = s_gs->POWER_MANAGEMENT_MODULE.power;
+    if (cur <= 0.0f || (gov_en && temp <= 0.0f && !cap_en)) {
         return;
     }
     float limit = (float) nvs_config_get_u16(NVS_CONFIG_AUTO_GOV_TEMP);
     if (limit < 55.0f) { limit = 55.0f; }
     if (limit > 80.0f) { limit = 80.0f; }
 
+    bool hot = gov_en && temp > limit;
+    bool over_cap = cap_en && power > cap_w;
+    bool temp_ok = !gov_en || temp < limit - 6.0f;
+    bool cap_ok = !cap_en || power < cap_w * 0.93f;
+
     float base = saved > 0.0f ? saved : cur;
     if (cur > base) {   /* you raised it yourself: that is the new normal */
         base = cur;
         if (saved > 0.0f) { nvs_config_set_float(NVS_CONFIG_AUTO_GOV_BF, 0.0f); }
     }
-    float next = auto_gov_next(cur, base, temp, limit, GOV_STEP_MHZ, base * GOV_FLOOR_RATIO, &s_gov_hot);
+    float next = auto_limit_next(cur, base, hot || over_cap, temp_ok && cap_ok, GOV_STEP_MHZ, base * GOV_FLOOR_RATIO, &s_gov_hot);
     if (next < cur) {
         if (nvs_config_get_float(NVS_CONFIG_AUTO_GOV_BF) != base) {
             nvs_config_set_float(NVS_CONFIG_AUTO_GOV_BF, base);
         }
         nvs_config_set_float(NVS_CONFIG_ASIC_FREQUENCY, next);
-        event_log_add(EVENT_WARN, "Thermal governor: chip at %.1f C, lowered to %.0f MHz", temp, next);
+        if (over_cap && !hot) {
+            event_log_add(EVENT_WARN, "Power cap: %.1f W is over %.0f W, lowered to %.0f MHz", power, cap_w, next);
+        } else {
+            event_log_add(EVENT_WARN, "Thermal governor: chip at %.1f C, lowered to %.0f MHz", temp, next);
+        }
     } else if (next > cur) {
         nvs_config_set_float(NVS_CONFIG_ASIC_FREQUENCY, next);
         if (next >= base) {
             nvs_config_set_float(NVS_CONFIG_AUTO_GOV_BF, 0.0f);
-            event_log_add(EVENT_INFO, "Thermal governor: cooled down, back to %.0f MHz", next);
+            event_log_add(EVENT_INFO, "Back to %.0f MHz (temperature and power are fine)", next);
         }
     }
 }

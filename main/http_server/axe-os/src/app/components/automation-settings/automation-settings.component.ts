@@ -5,6 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { ToastrService } from 'ngx-toastr';
 
 import { environment } from '../../../environments/environment';
+import { TooltipDirective } from '../../directives/tooltip.directive';
 
 interface AutomationInfo {
   hangEnabled: boolean;
@@ -18,6 +19,8 @@ interface AutomationInfo {
   govEnabled: boolean;
   govTemp: number;
   govActive: boolean;
+  capEnabled: boolean;
+  capWatts: number;
   clockValid: boolean;
 }
 
@@ -25,7 +28,7 @@ interface AutomationInfo {
   selector: 'app-automation-settings',
   templateUrl: './automation-settings.component.html',
   standalone: true,
-  imports: [CommonModule, FormsModule]
+  imports: [CommonModule, FormsModule, TooltipDirective]
 })
 export class AutomationSettingsComponent implements OnInit {
   public info?: AutomationInfo;
@@ -41,6 +44,8 @@ export class AutomationSettingsComponent implements OnInit {
   public ecoVoltage = 0;
   public govEnabled = false;
   public govTemp = 65;
+  public capEnabled = false;
+  public capWatts = 0;
 
   constructor(private http: HttpClient, private toastr: ToastrService) {}
 
@@ -76,6 +81,8 @@ export class AutomationSettingsComponent implements OnInit {
         this.ecoVoltage = info.ecoVoltage;
         this.govEnabled = info.govEnabled;
         this.govTemp = info.govTemp;
+        this.capEnabled = info.capEnabled;
+        this.capWatts = info.capWatts;
         this.loading = false;
       },
       error: () => {
@@ -98,7 +105,9 @@ export class AutomationSettingsComponent implements OnInit {
       ecoFrequency: Number(this.ecoFrequency) || 0,
       ecoVoltage: Number(this.ecoVoltage) || 0,
       govEnabled: this.govEnabled,
-      govTemp: Number(this.govTemp)
+      govTemp: Number(this.govTemp),
+      capEnabled: this.capEnabled,
+      capWatts: Number(this.capWatts) || 0
     };
     this.busy = true;
     this.http.patch('/api/automation', body).subscribe({

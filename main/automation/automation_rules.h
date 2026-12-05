@@ -27,4 +27,9 @@ uint16_t auto_eco_volt(uint16_t base, uint16_t eco);
 float auto_gov_next(float cur_mhz, float base_mhz, float temp_c, float limit_c,
                     float step_mhz, float floor_mhz, int *hot_count);
 
+/* Shared limiter (temperature and/or power cap). `over` = a limit is exceeded, `cool` = every enabled limit
+ * is comfortably below its threshold. Two `over` checks in a row step down; `cool` steps back up to base. */
+float auto_limit_next(float cur_mhz, float base_mhz, bool over, bool cool,
+                      float step_mhz, float floor_mhz, int *hot_count);
+
 #endif

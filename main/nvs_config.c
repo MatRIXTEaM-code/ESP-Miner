@@ -168,6 +168,8 @@ static Settings settings[NVS_CONFIG_COUNT] = {
     [NVS_CONFIG_AUTO_GOV_EN] = {.nvs_key_name = "auto_gov_en", .type = TYPE_BOOL},
     [NVS_CONFIG_AUTO_GOV_TEMP] = {.nvs_key_name = "auto_gov_t", .type = TYPE_U16, .default_value = {.u16 = 65}},
     [NVS_CONFIG_AUTO_GOV_BF] = {.nvs_key_name = "auto_gov_bf", .type = TYPE_FLOAT, .default_value = {.f = 0}},
+    [NVS_CONFIG_AUTO_CAP_EN] = {.nvs_key_name = "auto_cap_en", .type = TYPE_BOOL},
+    [NVS_CONFIG_AUTO_CAP_W] = {.nvs_key_name = "auto_cap_w", .type = TYPE_U16, .default_value = {.u16 = 0}},
 };
 
 Settings *nvs_config_get_settings(NvsConfigKey key)

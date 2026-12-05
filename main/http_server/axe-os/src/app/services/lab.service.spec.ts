@@ -33,8 +33,8 @@ describe('LabService.buildPlan', () => {
     expect(plan.length).toBe(1);
   });
 
-  it('is capped at 12 steps', () => {
-    expect(svc.buildPlan({ ...base, stepMv: 5 }, { ...start, coreVoltage: 1400 }).length).toBeLessThanOrEqual(12);
+  it('is capped at 40 steps', () => {
+    expect(svc.buildPlan({ ...base, stepMv: 5 }, { ...start, coreVoltage: 1400 }).length).toBeLessThanOrEqual(40);
   });
   it('a couple of rejected shares do not fail a step', () => {
     const t = svc as unknown as { rejTooHigh(r: number, n: number): boolean; baseRej: number };

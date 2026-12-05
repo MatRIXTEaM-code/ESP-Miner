@@ -8,7 +8,7 @@
       Optional helpers. All are off until you switch them on. They only ever lower the frequency or voltage, or restart the miner. They never raise anything above what you set yourself.
     </p>
 
-    <h3>Restart if it stops finding shares</h3>
+    <h3>Restart if it stops finding shares<i class="pi pi-question-circle ml-1 opacity-60 cursor-help" tooltipPosition="top" appTooltip="If the pool stops accepting anything from your miner, for example after a pool or Wi-Fi glitch, a restart usually fixes it. Nothing else changes."></i></h3>
     <div class="mb-3">
       <label class="flex items-center gap-2">
         <input type="checkbox" [(ngModel)]="hangEnabled" name="autoHang" />
@@ -23,7 +23,7 @@
       </div>
     }
 
-    <h3>Eco window</h3>
+    <h3>Eco window<i class="pi pi-question-circle ml-1 opacity-60 cursor-help" tooltipPosition="top" appTooltip="Run quieter and cheaper at set times, for example overnight. Your normal frequency and voltage are saved first and come back when the window ends."></i></h3>
     <div class="mb-3">
       <label class="flex items-center gap-2">
         <input type="checkbox" [(ngModel)]="ecoEnabled" name="autoEco" />
@@ -56,7 +56,7 @@
       <p class="mt-0 text-green-500">The eco window is active now.</p>
     }
 
-    <h3>Thermal governor</h3>
+    <h3>Thermal governor<i class="pi pi-question-circle ml-1 opacity-60 cursor-help" tooltipPosition="top" appTooltip="A safety net on top of the fan. If the chip gets hotter than your limit, it slows down a little until it cools, then speeds back up."></i></h3>
     <div class="mb-3">
       <label class="flex items-center gap-2">
         <input type="checkbox" [(ngModel)]="govEnabled" name="autoGov" />
@@ -71,7 +71,22 @@
       </div>
     }
     @if (info?.govActive) {
-      <p class="mt-0 text-orange-500">The governor has lowered the frequency right now.</p>
+      <p class="mt-0 text-orange-500">The governor or power cap has lowered the frequency right now.</p>
+    }
+
+    <h3>Power cap<i class="pi pi-question-circle ml-1 opacity-60 cursor-help" tooltipPosition="top" appTooltip="Useful on a small power supply or to keep running costs down. Typical Gamma use is 14 to 17 W."></i></h3>
+    <div class="mb-3">
+      <label class="flex items-center gap-2">
+        <input type="checkbox" [(ngModel)]="capEnabled" name="autoCap" />
+        <span>Keep power use under a limit</span>
+      </label>
+    </div>
+    @if (capEnabled) {
+      <div class="mb-3">
+        <label class="block mb-1" for="autoCapW">Maximum power (W)</label>
+        <input id="autoCapW" class="input-text md:w-40" type="number" min="5" max="60" placeholder="15" [(ngModel)]="capWatts" name="autoCapW" />
+        <small class="block mt-1 text-secondary">Lowers the frequency 25 MHz at a time when the miner draws more than this, and raises it again once it is 7% under. Same lower-only rules as the thermal governor.</small>
+      </div>
     }
 
     <div class="flex gap-2 flex-wrap">

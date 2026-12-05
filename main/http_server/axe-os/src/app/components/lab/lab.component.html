@@ -98,7 +98,7 @@
     </div>
     <p class="mt-0 text-secondary">
       @switch (cfg.mode) {
-        @case ('voltage') { Keeps your frequency and lowers the voltage step by step until it stops being stable. The usual best first test. }
+        @case ('voltage') { Keeps your frequency and lowers the voltage step by step until it stops being stable, then puts your settings back and marks the best result. Goes up to 40 steps, so it finds the floor. }
         @case ('frequency') { Keeps your voltage and lowers the frequency step by step. }
         @case ('both') { Lowers frequency and voltage together at every step. }
         @case ('map') { Tries three frequencies, and at each one lowers the voltage until it is no longer stable. Takes the longest. }

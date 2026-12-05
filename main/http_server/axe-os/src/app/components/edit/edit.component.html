@@ -9,12 +9,12 @@
       }
       <div class="flex flex-col md:flex-row md:items-center mb-4 gap-2">
         @if (settingsUnlocked) {
-          <label for="frequency" class="w-full md:w-2/12 font-medium">Frequency</label>
+          <label for="frequency" class="w-full md:w-2/12 font-medium">Frequency<i class="pi pi-question-circle ml-1 opacity-60 cursor-help" tooltipPosition="top" appTooltip="How fast the chip runs, in MHz. Higher means more hashrate but more heat and power. Lowering it is always safe."></i></label>
           <div class="w-full md:w-10/12">
             <input class="input-text" id="frequency" formControlName="frequency" type="number" />
           </div>
         } @else {
-          <label for="frequencySelect" class="w-full md:w-2/12 font-medium cursor-pointer">Frequency</label>
+          <label for="frequencySelect" class="w-full md:w-2/12 font-medium cursor-pointer">Frequency<i class="pi pi-question-circle ml-1 opacity-60 cursor-help" tooltipPosition="top" appTooltip="How fast the chip runs, in MHz. Higher means more hashrate but more heat and power. Lowering it is always safe."></i></label>
           <div class="w-full md:w-10/12">
             <app-dropdown
               id="frequencySelect"
@@ -26,12 +26,12 @@
       </div>
       <div class="flex flex-col md:flex-row md:items-center mb-4 gap-2">
         @if (settingsUnlocked) {
-          <label for="coreVoltage" class="w-full md:w-2/12 font-medium">Core Voltage</label>
+          <label for="coreVoltage" class="w-full md:w-2/12 font-medium">Core Voltage<i class="pi pi-question-circle ml-1 opacity-60 cursor-help" tooltipPosition="top" appTooltip="Power fed to the chip, in mV. Lower saves power and heat, but too low makes the chip unstable. Use the Efficiency Lab to find the lowest safe value."></i></label>
           <div class="w-full md:w-10/12">
             <input class="input-text" id="coreVoltage" formControlName="coreVoltage" type="number" />
           </div>
         } @else {
-          <label for="voltageSelect" class="w-full md:w-2/12 font-medium cursor-pointer">Core Voltage</label>
+          <label for="voltageSelect" class="w-full md:w-2/12 font-medium cursor-pointer">Core Voltage<i class="pi pi-question-circle ml-1 opacity-60 cursor-help" tooltipPosition="top" appTooltip="Power fed to the chip, in mV. Lower saves power and heat, but too low makes the chip unstable. Use the Efficiency Lab to find the lowest safe value."></i></label>
           <div class="w-full md:w-10/12">
             <app-dropdown
               id="voltageSelect"
@@ -52,14 +52,14 @@
         </div>
       }
       <div class="flex flex-col md:flex-row md:items-center mb-4 gap-2">
-        <label for="autofanspeed" class="w-full md:w-2/12 font-medium cursor-pointer select-none">Automatic Fan Control</label>
+        <label for="autofanspeed" class="w-full md:w-2/12 font-medium cursor-pointer select-none">Automatic Fan Control<i class="pi pi-question-circle ml-1 opacity-60 cursor-help" tooltipPosition="top" appTooltip="The fan speeds up or slows down to keep the chip at the target temperature below."></i></label>
         <div class="w-full md:w-10/12 flex items-center">
           <app-checkbox name="autofanspeed" formControlName="autofanspeed" inputId="autofanspeed" [binary]="true"></app-checkbox>
         </div>
       </div>
       @if (form.controls['autofanspeed'].value) {
         <div class="flex flex-col md:flex-row md:items-center mb-4 gap-2">
-          <label class="hidden md:flex w-full md:w-2/12 font-medium">Target Temperature</label>
+          <label class="hidden md:flex w-full md:w-2/12 font-medium">Target Temperature<i class="pi pi-question-circle ml-1 opacity-60 cursor-help" tooltipPosition="top" appTooltip="The chip temperature the fan tries to hold. If the chip stays hotter than this at full fan, that is fine, the fan just runs flat out."></i></label>
           <div class="w-full md:w-10/12">
             <label class="block mb-1">
               <span class="md:hidden mr-1">Target Temperature:</span>{{form.controls['temptarget'].value}} °C
@@ -68,7 +68,7 @@
           </div>
         </div>
         <div class="flex flex-col md:flex-row md:items-center mb-4 gap-2">
-          <label class="hidden md:flex w-full md:w-2/12 font-medium">Minimum Fan Speed</label>
+          <label class="hidden md:flex w-full md:w-2/12 font-medium">Minimum Fan Speed<i class="pi pi-question-circle ml-1 opacity-60 cursor-help" tooltipPosition="top" appTooltip="The fan never goes slower than this, even when the chip is cool."></i></label>
           <div class="w-full md:w-10/12">
             <label class="block mb-1">
               <span class="md:hidden mr-1">Minimum Fan Speed:</span>{{form.controls['minFanSpeed'].value}} %
