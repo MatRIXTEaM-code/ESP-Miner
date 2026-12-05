@@ -1,5 +1,6 @@
 import { Component } from '@angular/core';
 import { LayoutService } from './layout/service/app.layout.service';
+import { TabTitleService } from './services/tab-title.service';
 
 @Component({
     selector: 'app-root',
@@ -8,5 +9,7 @@ import { LayoutService } from './layout/service/app.layout.service';
     standalone: false
 })
 export class AppComponent {
-  constructor(public layoutService: LayoutService) { }
+  constructor(public layoutService: LayoutService, tabTitle: TabTitleService) {
+    tabTitle.start();
+  }
 }

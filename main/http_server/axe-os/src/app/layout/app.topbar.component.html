@@ -26,6 +26,21 @@
     >{{info.hostname}}</span>
     @if (!isAPMode) {
       <ul class="flex ml-auto list-none p-0 m-0 gap-6 lg:order-2">
+        <li class="hidden lg:flex items-center gap-2 text-sm whitespace-nowrap topbar-status">
+          <span class="text-primary font-semibold">{{ (info.hashRate >= 1000 ? ((info.hashRate / 1000) | number:'1.2-2') + ' TH/s' : ((info.hashRate | number:'1.0-0') + ' GH/s')) }}</span>
+          <span class="opacity-50">&middot;</span>
+          <span [class.text-orange-400]="info.temp >= 65" [class.text-red-400]="info.temp >= 75">{{ info.temp | number:'1.0-0' }}&deg;C</span>
+          @if (!sensitiveDataHidden) {
+            <span class="opacity-50">&middot;</span>
+            <span class="text-secondary">{{ info.ipv4 }}</span>
+          }
+          <span class="opacity-50">&middot;</span>
+          <span class="font-semibold">{{ info.hostname }}</span>
+          @if (info.stratumURL && !sensitiveDataHidden) {
+            <span class="opacity-50">&middot;</span>
+            <span class="text-secondary">{{ info.stratumURL }}</span>
+          }
+        </li>
         @if (dashboardEdit.editMode$ | async) {
           <li class="hidden md:block">
             <a class="block py-2 text-main cursor-pointer"
