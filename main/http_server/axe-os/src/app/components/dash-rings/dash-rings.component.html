@@ -1,0 +1,30 @@
+@if (info) {
+  <div class="card dr-card mb-3">
+    <div class="dr-rings">
+      @for (r of rings; track r.label) {
+        <div class="dr-ring" [ngClass]="r.cls">
+          <svg viewBox="0 0 100 100" role="img" [attr.aria-label]="r.label + ' ' + r.text">
+            <circle cx="50" cy="50" r="40" class="r-bg" />
+            <circle cx="50" cy="50" r="40" class="r-fg" [attr.stroke-dasharray]="dash(r.pct)" transform="rotate(-90 50 50)" />
+          </svg>
+          <div class="r-mid"><b>{{ r.text }}</b><span>{{ r.label }}</span></div>
+          <div class="r-sub">{{ r.sub }}</div>
+        </div>
+      }
+    </div>
+
+    @if (profiles.length > 0) {
+      <div class="dr-profiles">
+        <label for="drProfile" class="text-secondary">Quick profile</label>
+        <select id="drProfile" class="input-text" [(ngModel)]="selected" name="drProfile" (focus)="refreshProfiles()">
+          <option value="">Choose a saved profile...</option>
+          @for (p of profiles; track p.name) {
+            <option [value]="p.name">{{ p.name }} ({{ p.freq }} MHz / {{ p.volt }} mV)</option>
+          }
+        </select>
+        <button type="button" class="btn" [disabled]="!selected || busy" (click)="apply()">Apply</button>
+        <small class="text-secondary">Now: {{ current }}. You are asked to confirm first. Save profiles on the Lab page.</small>
+      </div>
+    }
+  </div>
+}

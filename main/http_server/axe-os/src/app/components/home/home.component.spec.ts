@@ -25,6 +25,7 @@ import { TooltipTextIconComponent } from 'src/app/components/tooltip-text-icon/t
 import { TooltipIconComponent } from 'src/app/components/tooltip-icon/tooltip-icon.component';
 import { ConfettiComponent } from 'src/app/components/confetti/confetti.component';
 import { SnowflakesComponent } from 'src/app/components/snowflakes/snowflakes.component';
+import { DashRingsComponent } from 'src/app/components/dash-rings/dash-rings.component';
 
 import { SystemApiService } from 'src/app/services/system.service';
 import { LiveDataService } from 'src/app/services/live-data.service';
@@ -158,6 +159,7 @@ describe('HomeComponent', () => {
         SnowflakesComponent
       ],
       imports: [
+        DashRingsComponent,
         ReactiveFormsModule,
         FormsModule,
         NoopAnimationsModule,

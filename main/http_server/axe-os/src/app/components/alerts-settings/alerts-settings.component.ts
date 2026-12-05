@@ -14,6 +14,8 @@ interface AlertsInfo {
   quietEnabled: boolean;
   quietStart: number;
   quietEnd: number;
+  digestEnabled: boolean;
+  digestMinute: number;
   timezone: string;
   everSent: boolean;
   lastStatus: number;
@@ -38,6 +40,8 @@ export class AlertsSettingsComponent implements OnInit {
   public quietEnabled = false;
   public quietStart = '23:00';
   public quietEnd = '07:00';
+  public digestEnabled = false;
+  public digestTime = '08:00';
   public timezone = 'GMT0BST,M3.5.0/1,M10.5.0/10';
 
   public readonly zones = [
@@ -82,6 +86,8 @@ export class AlertsSettingsComponent implements OnInit {
         this.quietEnabled = info.quietEnabled;
         this.quietStart = this.toTime(info.quietStart);
         this.quietEnd = this.toTime(info.quietEnd);
+        this.digestEnabled = !!info.digestEnabled;
+        this.digestTime = this.toTime(info.digestMinute ?? 480);
         this.timezone = info.timezone;
         this.url = '';
         this.clearUrl = false;
@@ -112,6 +118,8 @@ export class AlertsSettingsComponent implements OnInit {
       quietEnabled: this.quietEnabled,
       quietStart: this.toMinutes(this.quietStart),
       quietEnd: this.toMinutes(this.quietEnd),
+      digestEnabled: this.digestEnabled,
+      digestMinute: this.toMinutes(this.digestTime),
       timezone: this.timezone
     };
     if (this.clearUrl) {

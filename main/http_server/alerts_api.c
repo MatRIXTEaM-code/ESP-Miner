@@ -107,6 +107,8 @@ static esp_err_t GET_alerts(httpd_req_t *req)
     cJSON_AddBoolToObject(root, "quietEnabled", nvs_config_get_bool(NVS_CONFIG_ALERT_QUIET));
     cJSON_AddNumberToObject(root, "quietStart", nvs_config_get_u16(NVS_CONFIG_ALERT_QSTART));
     cJSON_AddNumberToObject(root, "quietEnd", nvs_config_get_u16(NVS_CONFIG_ALERT_QEND));
+    cJSON_AddBoolToObject(root, "digestEnabled", nvs_config_get_bool(NVS_CONFIG_ALERT_DIGEST));
+    cJSON_AddNumberToObject(root, "digestMinute", nvs_config_get_u16(NVS_CONFIG_ALERT_DIGEST_MIN));
     cJSON_AddStringToObject(root, "timezone", tz ? tz : "");
     cJSON_AddBoolToObject(root, "everSent", ever);
     cJSON_AddNumberToObject(root, "lastStatus", status);
@@ -144,6 +146,8 @@ static esp_err_t PATCH_alerts(httpd_req_t *req)
     const cJSON *qs = cJSON_GetObjectItem(json, "quietStart");
     const cJSON *qe = cJSON_GetObjectItem(json, "quietEnd");
     const cJSON *tz = cJSON_GetObjectItem(json, "timezone");
+    const cJSON *den = cJSON_GetObjectItem(json, "digestEnabled");
+    const cJSON *dmin = cJSON_GetObjectItem(json, "digestMinute");
 
     const char *err = NULL;
     if (url && (!cJSON_IsString(url) || strlen(url->valuestring) > URL_MAX ||
@@ -156,6 +160,9 @@ static esp_err_t PATCH_alerts(httpd_req_t *req)
     } else if ((qs && (!cJSON_IsNumber(qs) || qs->valuedouble < 0 || qs->valuedouble > 1439)) ||
                (qe && (!cJSON_IsNumber(qe) || qe->valuedouble < 0 || qe->valuedouble > 1439))) {
         err = "Quiet hours must be times between 00:00 and 23:59";
+    } else if ((den && !cJSON_IsBool(den)) ||
+               (dmin && (!cJSON_IsNumber(dmin) || dmin->valuedouble < 0 || dmin->valuedouble > 1439))) {
+        err = "Digest time must be between 00:00 and 23:59";
     } else if (tz && (!cJSON_IsString(tz) || strlen(tz->valuestring) >= TZ_MAX || !tz_ok(tz->valuestring))) {
         err = "Unknown time zone";
     } else if (enabled && cJSON_IsTrue(enabled)) {
@@ -185,6 +192,8 @@ static esp_err_t PATCH_alerts(httpd_req_t *req)
     if (qen) { nvs_config_set_bool(NVS_CONFIG_ALERT_QUIET, cJSON_IsTrue(qen)); }
     if (qs) { nvs_config_set_u16(NVS_CONFIG_ALERT_QSTART, (uint16_t) qs->valuedouble); }
     if (qe) { nvs_config_set_u16(NVS_CONFIG_ALERT_QEND, (uint16_t) qe->valuedouble); }
+    if (den) { nvs_config_set_bool(NVS_CONFIG_ALERT_DIGEST, cJSON_IsTrue(den)); }
+    if (dmin) { nvs_config_set_u16(NVS_CONFIG_ALERT_DIGEST_MIN, (uint16_t) dmin->valuedouble); }
     if (tz) { nvs_config_set_string(NVS_CONFIG_ALERT_TZ, tz->valuestring); alerts_apply_timezone(); }
     if (enabled) {
         char *now = nvs_config_get_string(NVS_CONFIG_ALERT_URL);

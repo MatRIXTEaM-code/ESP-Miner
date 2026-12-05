@@ -149,6 +149,88 @@ static bool now_in_quiet(void)
                                nvs_config_get_u16(NVS_CONFIG_ALERT_QEND));
 }
 
+
+/* ---- daily digest (off by default; needs alerts on and a valid clock) ---- */
+static double s_temp_sum = 0;
+static uint32_t s_temp_n = 0;
+static uint64_t s_base_acc = 0, s_base_rej = 0;
+static int s_digest_yday = -1;
+
+static void fmt_diff(double d, char *out, size_t n)
+{
+    const char *u = "";
+    if (d >= 1e12) { d /= 1e12; u = "T"; }
+    else if (d >= 1e9) { d /= 1e9; u = "G"; }
+    else if (d >= 1e6) { d /= 1e6; u = "M"; }
+    else if (d >= 1e3) { d /= 1e3; u = "K"; }
+    snprintf(out, n, "%.2f%s", d, u);
+}
+
+static void digest_sample(void)
+{
+    if (!s_gs) { return; }
+    float t = s_gs->POWER_MANAGEMENT_MODULE.chip_temp_avg;
+    if (t > 0 && t < 150) { s_temp_sum += t; s_temp_n++; }
+}
+
+static void digest_send(void)
+{
+    uint64_t acc = s_gs->SYSTEM_MODULE.shares_accepted;
+    uint64_t rej = s_gs->SYSTEM_MODULE.shares_rejected;
+    uint64_t dacc = acc >= s_base_acc ? acc - s_base_acc : acc;
+    uint64_t drej = rej >= s_base_rej ? rej - s_base_rej : rej;
+    char best[24];
+    fmt_diff((double) s_gs->SYSTEM_MODULE.best_session_nonce_diff, best, sizeof(best));
+
+    /* count restarts the event log still holds */
+    int restarts = 0;
+    uint32_t id = 0, newest = 0;
+    static event_entry_t b[BATCH];
+    size_t n;
+    while ((n = event_log_read(id, b, BATCH, &newest)) > 0) {
+        for (size_t i = 0; i < n; i++) {
+            id = b[i].id;
+            if (strncmp(b[i].msg, "Miner started", 13) == 0) { restarts++; }
+        }
+    }
+    uint32_t up = (uint32_t) s_gs->SYSTEM_MODULE.uptime_seconds;
+    char msg[256];
+    snprintf(msg, sizeof(msg),
+             "Daily digest: %llu shares accepted, %llu rejected. Best share this run %s. "
+             "Average chip temperature %.1f C. Hashrate (1h) %.0f GH/s. Uptime %uh %um. Restarts logged: %d.",
+             (unsigned long long) dacc, (unsigned long long) drej, best,
+             s_temp_n ? s_temp_sum / s_temp_n : 0.0, (double) s_gs->SYSTEM_MODULE.hashrate_1h,
+             (unsigned) (up / 3600), (unsigned) ((up % 3600) / 60), restarts);
+    send_now("info", msg, NULL);
+    s_base_acc = acc;
+    s_base_rej = rej;
+    s_temp_sum = 0;
+    s_temp_n = 0;
+}
+
+static void digest_tick(void)
+{
+    digest_sample();
+    if (!s_gs || !nvs_config_get_bool(NVS_CONFIG_ALERT_DIGEST)) { return; }
+    time_t t = time(NULL);
+    if (t < CLOCK_VALID_AFTER) { return; }
+    struct tm lt;
+    localtime_r(&t, &lt);
+    int minute = lt.tm_hour * 60 + lt.tm_min;
+    bool past = minute >= (int) nvs_config_get_u16(NVS_CONFIG_ALERT_DIGEST_MIN);
+    if (s_digest_yday < 0) {
+        /* first look after boot: if today's time has already passed, do not send straight away */
+        s_digest_yday = past ? lt.tm_yday : -2;
+        return;
+    }
+    if (past && s_digest_yday != lt.tm_yday) {
+        s_digest_yday = lt.tm_yday;
+        digest_send();
+    } else if (!past && s_digest_yday != -2 && s_digest_yday == lt.tm_yday) {
+        s_digest_yday = -2; /* a new day started; wait for the time */
+    }
+}
+
 static void alerts_task(void *arg)
 {
     uint32_t last_id = 0;
@@ -199,6 +281,7 @@ static void alerts_task(void *arg)
             held_first[0] = '\0';
         }
         was_quiet = quiet;
+        digest_tick();
 
         size_t n;
         int sent = 0, folded = 0;
@@ -233,7 +316,6 @@ static void alerts_task(void *arg)
 void alerts_start(GlobalState *global_state)
 {
     s_gs = global_state;
-    (void) s_gs;
     s_send_lock = xSemaphoreCreateMutex();
     alerts_apply_timezone();
     /* 6 KB: TLS handshakes need stack */

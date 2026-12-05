@@ -52,6 +52,25 @@
         <label class="block mb-1" for="alertQe">Until</label>
         <input id="alertQe" class="input-text md:w-40" type="time" [(ngModel)]="quietEnd" name="alertQe" />
       </div>
+      <small class="block mb-3 text-secondary">When quiet hours end, you get one message saying how many were held back.</small>
+    }
+
+    <div class="mb-3">
+      <label class="flex items-center gap-2">
+        <input type="checkbox" [(ngModel)]="digestEnabled" name="alertDigest" />
+        <span>Daily digest: one summary message a day (shares, best share, average temperature, restarts)</span>
+      </label>
+    </div>
+
+    @if (digestEnabled) {
+      <div class="mb-3">
+        <label class="block mb-1" for="alertDg">Send at</label>
+        <input id="alertDg" class="input-text md:w-40" type="time" [(ngModel)]="digestTime" name="alertDg" />
+        <small class="block mt-1 text-secondary">Needs alerts switched on. The first digest after a restart is sent the next day, so a reboot never sends one early.</small>
+      </div>
+    }
+
+    @if (quietEnabled || digestEnabled) {
       <div class="mb-3">
         <label class="block mb-1" for="alertTz">Time zone</label>
         <select id="alertTz" class="input-text w-full" [(ngModel)]="timezone" name="alertTz">
@@ -59,7 +78,6 @@
             <option [value]="z.value">{{ z.label }}</option>
           }
         </select>
-        <small class="block mt-1 text-secondary">When quiet hours end, you get one message saying how many were held back.</small>
       </div>
     }
 

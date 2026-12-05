@@ -155,6 +155,8 @@ static Settings settings[NVS_CONFIG_COUNT] = {
     [NVS_CONFIG_ALERT_QSTART]                          = {.nvs_key_name = "alert_qstart",    .type = TYPE_U16,   .default_value = {.u16 = 1380}},
     [NVS_CONFIG_ALERT_QEND]                            = {.nvs_key_name = "alert_qend",      .type = TYPE_U16,   .default_value = {.u16 = 420}},
     [NVS_CONFIG_ALERT_TZ]                              = {.nvs_key_name = "alert_tz",        .type = TYPE_STR,   .default_value = {.str = "GMT0BST,M3.5.0/1,M10.5.0/10"}},
+    [NVS_CONFIG_ALERT_DIGEST]                          = {.nvs_key_name = "alert_digest",    .type = TYPE_BOOL},
+    [NVS_CONFIG_ALERT_DIGEST_MIN]                      = {.nvs_key_name = "alert_dig_min",   .type = TYPE_U16,   .default_value = {.u16 = 480}},
     [NVS_CONFIG_AUTO_HANG_EN] = {.nvs_key_name = "auto_hang_en", .type = TYPE_BOOL},
     [NVS_CONFIG_AUTO_HANG_MIN] = {.nvs_key_name = "auto_hang_min", .type = TYPE_U16, .default_value = {.u16 = 15}},
     [NVS_CONFIG_AUTO_ECO_EN] = {.nvs_key_name = "auto_eco_en", .type = TYPE_BOOL},
