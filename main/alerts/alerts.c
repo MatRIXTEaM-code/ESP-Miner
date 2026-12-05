@@ -8,6 +8,7 @@
 #include "cJSON.h"
 #include "esp_crt_bundle.h"
 #include "esp_http_client.h"
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
@@ -53,6 +54,9 @@ void alerts_apply_timezone(void)
 static bool url_is_discord(const char *u) { return strstr(u, "discord.com/api/webhooks") || strstr(u, "discordapp.com/api/webhooks"); }
 static bool url_is_slack(const char *u)   { return strstr(u, "hooks.slack.com/"); }
 
+static esp_err_t s_last_err = ESP_OK;
+static bool s_url_empty = false;
+
 /* Returns the HTTP status, or 0 when the request could not be made. */
 static int post_text(const char *url, const char *level, const char *text)
 {
@@ -97,7 +101,8 @@ static int post_text(const char *url, const char *level, const char *text)
     if (c) {
         esp_http_client_set_header(c, "Content-Type", "application/json");
         esp_http_client_set_post_field(c, body, (int) strlen(body));
-        if (esp_http_client_perform(c) == ESP_OK) {
+        s_last_err = esp_http_client_perform(c);
+        if (s_last_err == ESP_OK) {
             status = esp_http_client_get_status_code(c);
         }
         esp_http_client_cleanup(c);
@@ -110,6 +115,7 @@ static bool send_now(const char *level, const char *text, int *status_out)
 {
     char *url = nvs_config_get_string(NVS_CONFIG_ALERT_URL);
     int status = 0;
+    s_url_empty = !(url && url[0]);
     if (url && url[0] && s_send_lock && xSemaphoreTake(s_send_lock, pdMS_TO_TICKS(15000)) == pdTRUE) {
         status = post_text(url, level, text);
         s_last_status = status;
@@ -122,6 +128,13 @@ static bool send_now(const char *level, const char *text, int *status_out)
     bool ok = status >= 200 && status < 300;
     if (!ok) {
         ESP_LOGW(TAG, "alert not delivered (status %d)", status);
+        if (status == 0) {
+            event_log_add(EVENT_WARN, "Alert not sent: %s, largest free block %u B",
+                          (s_url_empty ? "no web address saved" : esp_err_to_name(s_last_err)),
+                          (unsigned) heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
+        } else {
+            event_log_add(EVENT_WARN, "Alert not delivered (HTTP %d)", status);
+        }
     }
     return ok;
 }
