@@ -53,7 +53,7 @@ const HOME_CHART_HIDDEN_SENSORS = 'HOME_CHART_HIDDEN_SENSORS';
 const DASHBOARD_LAYOUT_KEY = 'DASHBOARD_LAYOUT_V1';
 const HIDDEN_WIDGETS_KEY = 'DASHBOARD_HIDDEN_WIDGETS';
 const DEFAULT_CELL_HEIGHT = 40;
-const DEFAULT_HIDDEN_SENSORS = new Set(['hashrate_1m', 'hashrate_10m', 'hashrate_1h', 'vrTemp', 'none']);
+const DEFAULT_HIDDEN_SENSORS = new Set(['hashrate_10m', 'hashrate_1h', 'vrTemp', 'none']);
 
 const WIDGET_DEFAULTS: WidgetDef[] = [
   { id: 'hashrate',    label: 'Hashrate',            x: 0, y: 0,   w: 3,  h: 5,  minW: 2, minH: 3 },
@@ -543,13 +543,14 @@ export class HomeComponent implements OnInit, OnDestroy {
           }
         : flat;
 
+      const raw = String(labelKey) === 'hashrate';
       return {
         type: 'line',
         label,
         data: this.chartDatasets[labelKey] || (this.chartDatasets[labelKey] = []),
-        fill,
+        fill: raw ? false : fill,
         backgroundColor,
-        borderColor,
+        borderColor: raw ? `color-mix(in srgb, ${borderColor}, transparent 55%)` : borderColor,
         tension: 0.4,
         cubicInterpolationMode: 'monotone',
         pointRadius: 0,
@@ -557,9 +558,9 @@ export class HomeComponent implements OnInit, OnDestroy {
         pointHoverBorderWidth: 2,
         pointHoverBackgroundColor: '#fff',
         pointHoverBorderColor: borderColor,
-        borderWidth: 2.5,
+        borderWidth: raw ? 1.25 : 2.5,
         borderJoinStyle: 'round',
-        glow: true,
+        glow: !raw,
         yAxisID,
         hidden: this.chartHiddenSensors[label] ?? DEFAULT_HIDDEN_SENSORS.has(labelKey)
       };
@@ -1363,6 +1364,19 @@ export class HomeComponent implements OnInit, OnDestroy {
 
         this.chartOptions.scales.y.suggestedMax = this.getSuggestedMaxForLabel(chartLabelValue(y1Label) as eChartLabel, currentInfo);
         this.chartOptions.scales.y2.suggestedMax = this.getSuggestedMaxForLabel(chartLabelValue(y2Label) as eChartLabel, currentInfo);
+
+        // Hashrate jitters a lot second to second: keep the axis wide enough that normal noise looks small.
+        const exp = Number(currentInfo.expectedHashrate) || 0;
+        if (exp > 0) {
+          if (/^hashrate/.test(String(y1Label))) {
+            this.chartOptions.scales.y.suggestedMin = exp * 0.75;
+            this.chartOptions.scales.y.suggestedMax = exp * 1.25;
+          }
+          if (/^hashrate/.test(String(y2Label))) {
+            this.chartOptions.scales.y2.suggestedMin = exp * 0.75;
+            this.chartOptions.scales.y2.suggestedMax = exp * 1.25;
+          }
+        }
 
         this.lastBucket = currentBucket;
       }
