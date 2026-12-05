@@ -71,7 +71,16 @@ tbody tr {
 .sb-svg { width: 100%; height: auto; display: block; margin-top: .6rem; }
 .sb-grid { stroke: rgba(127,127,127,.25); stroke-dasharray: 3 5; }
 .sb-tick { fill: currentColor; opacity: .6; font-size: 11px; }
-.sb-dot { fill: var(--color-primary, #22d3ee); fill-opacity: .75; stroke: var(--color-primary, #22d3ee); &.best { fill: #fbbf24; stroke: #fff; stroke-width: 1.5; fill-opacity: 1; } }
+.sb-dot { fill: var(--color-primary, #22d3ee); fill-opacity: .5; }
+.sb-base { stroke: rgba(127,127,127,.45); stroke-width: 1; }
+.sb-step { fill: none; stroke: var(--color-primary, #22d3ee); stroke-width: 1.75; stroke-linejoin: round; }
+.sb-ring { fill: none; stroke: var(--color-primary, #22d3ee); stroke-opacity: .45; stroke-width: 1.25; }
+.sb-best { fill: var(--color-primary, #22d3ee); stroke: var(--surface-card, #111); stroke-width: 2; }
+.sb-callout { fill: currentColor; font-size: 12px; font-weight: 600; }
+.sb-legend { display: flex; gap: 1rem; font-size: .8rem; opacity: .7; align-items: center;
+  span { display: inline-flex; align-items: center; gap: .4rem; }
+  .lg-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--color-primary, #22d3ee); opacity: .6; display: inline-block; }
+  .lg-line { width: 16px; height: 2px; background: var(--color-primary, #22d3ee); display: inline-block; } }
 
 .sb-tablecard .sb-row { margin-bottom: .6rem; }
 .row-top td { background: color-mix(in srgb, var(--color-primary, #22d3ee) 6%, transparent); }
