@@ -83,6 +83,36 @@
         </svg>
       </div>
 
+      <!-- accepted / rejected per minute -->
+      @if (rate$ | async; as rt) {
+        <div class="card sb-chart">
+          <div class="sb-row">
+            <h3>Accepted and rejected shares</h3>
+            <span class="sb-legend">
+              <span><i class="lg-sq"></i>Accepted</span>
+              <span><i class="lg-sq rej"></i>Rejected</span>
+            </span>
+          </div>
+          <div class="sb-rate-stats">
+            <div><span>Per minute</span><b>{{ rt.perMin | number:'1.1-1' }}</b></div>
+            <div><span>Last {{ rt.minutes }} min accepted</span><b>{{ rt.acc }}</b></div>
+            <div><span>Rejected</span><b [class.warn]="rt.pct > 2">{{ rt.rej }} <small>({{ rt.pct | number:'1.1-1' }}%)</small></b></div>
+          </div>
+          <svg [attr.viewBox]="'0 0 ' + W + ' 150'" class="sb-svg" role="img" aria-label="Accepted and rejected shares per minute">
+            @for (t of rt.yTicks; track $index) {
+              <line [attr.x1]="40" [attr.x2]="W - 14" [attr.y1]="t.y" [attr.y2]="t.y" class="sb-grid" />
+              <text [attr.x]="34" [attr.y]="t.y + 4" class="sb-tick" text-anchor="end">{{ t.label }}</text>
+            }
+            @for (b of rt.bars; track $index) {
+              <rect [attr.x]="b.x" [attr.y]="b.yAcc" [attr.width]="b.w" [attr.height]="b.hAcc" rx="1.5" class="sb-bar" />
+              @if (b.hRej > 0) { <rect [attr.x]="b.x" [attr.y]="b.yRej" [attr.width]="b.w" [attr.height]="b.hRej" rx="1.5" class="sb-bar rej" /> }
+            }
+            <text [attr.x]="40" [attr.y]="144" class="sb-tick">{{ rt.minutes }} min ago</text>
+            <text [attr.x]="W - 14" [attr.y]="144" class="sb-tick" text-anchor="end">now</text>
+          </svg>
+        </div>
+      }
+
       <!-- table -->
       <div class="card sb-tablecard">
         <div class="sb-row"><h3>All shares</h3><span class="sb-sub">click a heading to sort</span></div>

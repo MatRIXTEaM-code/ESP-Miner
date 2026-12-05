@@ -47,6 +47,8 @@ SRCS
     "./alerts/alert_rules.c"
     "./automation/automation.c"
     "./automation/automation_rules.c"
+    "./automation/share_history.c"
+    "./http_server/metrics_api.c"
     "./http_server/automation_api.c"
     "./http_server/alerts_api.c"
     "./otp/otp.c"

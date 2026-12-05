@@ -89,3 +89,8 @@ tbody tr { transition: background .15s; &:hover td { background: color-mix(in sr
 .sb-mini { display: inline-block; width: 90px; height: 5px; border-radius: 3px; background: rgba(127,127,127,.25); overflow: hidden;
   span { display: block; height: 100%; background: linear-gradient(90deg, color-mix(in srgb, var(--color-primary, #22d3ee) 40%, transparent), var(--color-primary, #22d3ee)); } }
 @media (prefers-reduced-motion: reduce) { .sb-live i, .sb-fill::after { animation: none; } .sb-pod { transition: none; } }
+.sb-bar { fill: var(--color-primary, #22d3ee); fill-opacity: .7; &.rej { fill: #f87171; fill-opacity: .95; } }
+.lg-sq { width: 9px; height: 9px; border-radius: 2px; background: var(--color-primary, #22d3ee); opacity: .75; display: inline-block; &.rej { background: #f87171; opacity: 1; } }
+.sb-rate-stats { display: flex; gap: 2rem; flex-wrap: wrap; margin-top: .6rem;
+  span { display: block; font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; opacity: .65; }
+  b { font-size: 1.25rem; small { font-size: .75rem; opacity: .7; font-weight: 500; } &.warn { color: #fbbf24; } } }

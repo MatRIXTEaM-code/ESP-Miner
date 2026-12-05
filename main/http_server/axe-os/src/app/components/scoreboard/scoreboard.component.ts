@@ -6,6 +6,8 @@ import { LocalStorageService } from 'src/app/local-storage.service';
 import { ISystemScoreboardEntry } from 'src/models/ISystemScoreboard';
 
 export interface ScorePoint { x: number; y: number; r: number; best: boolean; label: string; }
+export interface RateBar { x: number; w: number; yAcc: number; hAcc: number; yRej: number; hRej: number; acc: number; rej: number; }
+export interface RateView { bars: RateBar[]; acc: number; rej: number; pct: number; maxY: number; perMin: number; yTicks: { y: number; label: string }[]; minutes: number; }
 export interface XTick { x: number; label: string; }
 export interface ScoreStats {
   best: number; count: number; average: number; median: number; lastHour: number; newestAgo: number;
@@ -24,6 +26,7 @@ const SWARM_SORTING = 'SCOREBOARD_SORTING';
 export class ScoreboardComponent implements OnInit, OnDestroy {
   public scoreboard$: Observable<ISystemScoreboardEntry[]>;
   public stats$: Observable<ScoreStats | null>;
+  public rate$: Observable<RateView | null>;
   public readonly W = 800;
   public readonly H = 220;
   public sortField: string = '';
@@ -63,6 +66,11 @@ export class ScoreboardComponent implements OnInit, OnDestroy {
     );
 
     this.stats$ = raw$.pipe(map(({ data, netDiff }) => this.buildStats(data, netDiff)));
+    this.rate$ = timer(0, 30000).pipe(
+      switchMap(() => this.systemService.getShareHistory().pipe(catchError(() => of(null)))),
+      map(h => this.buildRate(h)),
+      takeUntil(this.destroy$)
+    );
   }
 
   /** Rank-ordered copy (best first), independent of the table sorting. */
@@ -131,6 +139,25 @@ export class ScoreboardComponent implements OnInit, OnDestroy {
       closeness: netDiff > 0 ? Math.min(100, (Math.log10(best) / Math.log10(netDiff)) * 100) : 0,
       points, tMin, tMax, yTicks
     };
+  }
+
+  private buildRate(h: { accepted: number[]; rejected: number[] } | null): RateView | null {
+    if (!h || !h.accepted || h.accepted.length < 2) { return null; }
+    const n = h.accepted.length;
+    const PX = 40, PY = 10, w = this.W - PX - 14, ht = 150 - PY - 24;
+    const tot = h.accepted.map((a, i) => a + (h.rejected[i] || 0));
+    const maxV = Math.max(4, Math.ceil(Math.max(...tot) * 1.15));
+    const slot = w / n;
+    const bars: RateBar[] = h.accepted.map((a, i) => {
+      const r = h.rejected[i] || 0;
+      const hAcc = (a / maxV) * ht, hRej = (r / maxV) * ht;
+      return { x: PX + i * slot + slot * 0.12, w: Math.max(1.5, slot * 0.76), acc: a, rej: r,
+        yAcc: PY + ht - hAcc, hAcc, yRej: PY + ht - hAcc - hRej, hRej };
+    });
+    const acc = h.accepted.reduce((s, v) => s + v, 0);
+    const rej = h.rejected.reduce((s, v) => s + v, 0);
+    const yTicks = [0, 0.5, 1].map(f => ({ y: PY + ht - f * ht, label: Math.round(f * maxV).toString() }));
+    return { bars, acc, rej, pct: acc + rej > 0 ? (rej / (acc + rej)) * 100 : 0, maxY: maxV, perMin: acc / n, yTicks, minutes: n };
   }
 
   public Date_now(): number { return Date.now(); }

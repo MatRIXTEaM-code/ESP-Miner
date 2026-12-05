@@ -296,6 +296,16 @@ export class SystemApiService {
     });
   }
 
+  public getShareHistory(): Observable<{ intervalSeconds: number; accepted: number[]; rejected: number[]; hashrateGhs: number[] }> {
+    if (!environment.mock) {
+      return this.httpClient.get<{ intervalSeconds: number; accepted: number[]; rejected: number[]; hashrateGhs: number[] }>('/api/shares/history').pipe(timeout(5000));
+    }
+    const n = 90;
+    const accepted = Array.from({ length: n }, (_, i) => 3 + Math.round(2 * Math.sin(i / 7) + (i * 7 % 3)));
+    const rejected = accepted.map((_, i) => (i % 17 === 0 ? 1 : 0));
+    return of({ intervalSeconds: 60, accepted, rejected, hashrateGhs: accepted.map(() => 1070) });
+  }
+
   public getScoreboard(uri: string = ''): Observable<ISystemScoreboardEntry[]> {
     if (!environment.mock) {
       return this.httpClient.get<ISystemScoreboardEntry[]>(`${uri}/api/system/scoreboard`).pipe(timeout(5000));

@@ -37,6 +37,7 @@
 #include "mqtt_api.h"
 #include "alerts_api.h"
 #include "automation_api.h"
+#include "metrics_api.h"
 #include "events_api.h"
 #include "events/event_log.h"
 #include "events/event_monitor.h"
@@ -1138,6 +1139,10 @@ static esp_err_t POST_identify(httpd_req_t * req)
         return httpd_resp_send_err(req, HTTPD_401_UNAUTHORIZED, "Unauthorized");
     }
 
+    if (otp_guard(req) != ESP_OK) {
+        return ESP_OK;
+    }
+
     // Set CORS headers
     if (set_cors_headers(req) != ESP_OK) {
         httpd_resp_send_500(req);
@@ -1217,6 +1222,10 @@ static esp_err_t POST_dismiss_block_found(httpd_req_t * req)
 {
     if (is_network_allowed(req) != ESP_OK) {
         return httpd_resp_send_err(req, HTTPD_401_UNAUTHORIZED, "Unauthorized");
+    }
+
+    if (otp_guard(req) != ESP_OK) {
+        return ESP_OK;
     }
 
     // Set CORS headers
@@ -1957,6 +1966,7 @@ esp_err_t start_rest_server(GlobalState * global_state)
     ESP_ERROR_CHECK(register_mqtt_api_endpoints(server, rest_context));
     ESP_ERROR_CHECK(register_alerts_api_endpoints(server, rest_context));
     ESP_ERROR_CHECK(register_automation_api_endpoints(server, rest_context));
+    ESP_ERROR_CHECK(register_metrics_api_endpoints(server, GLOBAL_STATE));
 
     // Register event log endpoint
     ESP_ERROR_CHECK(register_events_api_endpoints(server, rest_context));
