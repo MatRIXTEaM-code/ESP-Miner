@@ -1,7 +1,7 @@
 <div class="sh">
   <div class="sh-top">
     <div>
-      <div class="sh-kicker"><span class="sh-pulse" [class.off]="online === 0"></span>{{ crossLabel }} · {{ online }} of {{ lanes.length }} online</div>
+      <div class="sh-kicker"><span class="sh-pulse" [class.off]="online === 0"></span>{{ crossLabel }} · {{ online }} online@if (offline > 0) { · {{ offline }} offline (hidden) }</div>
       <div class="sh-big"><span class="sh-num">{{ shownText }}</span><span class="sh-unit">{{ shownUnit }}</span></div>
       <div class="sh-sub">{{ power | number: '1.1-1' }} W total · {{ jth | number: '1.1-1' }} J/TH fleet efficiency</div>
     </div>

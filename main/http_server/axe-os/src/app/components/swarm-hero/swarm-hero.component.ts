@@ -22,6 +22,7 @@ export class SwarmHeroComponent implements OnChanges, OnDestroy {
   public shownText = '0';
   public shownUnit = 'GH/s';
   public online = 0;
+  public offline = 0;
   public power = 0;
   public jth = 0;
 
@@ -31,7 +32,9 @@ export class SwarmHeroComponent implements OnChanges, OnDestroy {
   constructor(private cdr: ChangeDetectorRef) {}
 
   ngOnChanges(): void {
-    const devs = (this.swarm || []).filter(Boolean);
+    const all = (this.swarm || []).filter(Boolean);
+    this.offline = all.filter(d => !(d.hashRate > 0)).length;
+    const devs = all.filter(d => d.hashRate > 0);
     this.totalGhs = devs.reduce((s, d) => s + (d.hashRate || 0), 0);
     this.power = devs.reduce((s, d) => s + (d.power || 0), 0);
     this.online = devs.filter(d => d.hashRate > 0).length;
