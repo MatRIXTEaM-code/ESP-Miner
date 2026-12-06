@@ -81,6 +81,7 @@ static void system_api_add_telemetry(yyjson_mut_doc *doc, yyjson_mut_val *root, 
     yyjson_mut_obj_add_float(doc, root, "responseTimeMax", rt_max > 0.0f ? rt_max : (session ? session->response_time : 0.0f));
     yyjson_mut_obj_add_uint(doc, root, "responseShareBatch", session ? session->response_share_batch : 0);
     yyjson_mut_obj_add_float(doc, root, "processTime", g->SYSTEM_MODULE.process_time);
+    yyjson_mut_obj_add_float(doc, root, "lastSubmittedDiff", g->SYSTEM_MODULE.last_submitted_diff);
     yyjson_mut_obj_add_uint(doc, root, "workReceived", session ? session->work_received : 0);
 
     // Dynamic Block Info

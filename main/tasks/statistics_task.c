@@ -37,6 +37,7 @@ const char * const STATS_LABELS[SRC_NONE] = {
     [SRC_FREE_HEAP] = "freeHeap",
     [SRC_RESPONSE_TIME_MIN] = "responseTimeMin",
     [SRC_RESPONSE_TIME_MAX] = "responseTimeMax",
+    [SRC_SHARE_DIFF] = "shareDiff",
 };
 
 static StatisticsDataPtr statisticsBuffer;
@@ -90,6 +91,23 @@ static inline void merge_max_positive(float *target, char *token, float val)
     if (val > 0.0f && (*target <= 0.0f || val > *target)) {
         *target = val;
         snprintf(token, STATS_TOKEN_LEN, "%.2f", val);
+    }
+}
+
+// Share difficulty tokens are whole numbers; clamp so they always fit STATS_TOKEN_LEN.
+static inline void format_share_diff(char *token, float val)
+{
+    if (val > 99999999999.0f) {
+        val = 99999999999.0f;
+    }
+    snprintf(token, STATS_TOKEN_LEN, "%.0f", val);
+}
+
+static inline void merge_max_share_diff(float *target, char *token, float val)
+{
+    if (val > 0.0f && (*target <= 0.0f || val > *target)) {
+        *target = val;
+        format_share_diff(token, val);
     }
 }
 
@@ -159,6 +177,7 @@ bool addStatisticData(StatisticsDataPtr data, uint16_t statsFrequency)
             if (indexToRemove > 0) {
                 merge_min_positive(&successor->responseTimeMin, successor->tokens[SRC_RESPONSE_TIME_MIN], toRemove->responseTimeMin);
                 merge_max_positive(&successor->responseTimeMax, successor->tokens[SRC_RESPONSE_TIME_MAX], toRemove->responseTimeMax);
+                merge_max_share_diff(&successor->shareDiff, successor->tokens[SRC_SHARE_DIFF], toRemove->shareDiff);
             }
 
             // Shift and append (Standard linear array shift)
@@ -197,6 +216,7 @@ void statistics_task(void * pvParameters)
     PowerManagementModule * power_management = &GLOBAL_STATE->POWER_MANAGEMENT_MODULE;
     struct StatisticsData statsData = {};
     PoolSession *session = POOL_get_active_session(GLOBAL_STATE);
+    uint32_t last_diff_seq = sys_module->last_submitted_diff_seq;
     uint64_t last_shares_count = session ? (session->shares_accepted + session->shares_rejected) : 0;
 
     TickType_t taskWakeTime = xTaskGetTickCount();
@@ -250,6 +270,16 @@ void statistics_task(void * pvParameters)
                     strcpy(statsData.tokens[SRC_RESPONSE_TIME_MAX], "null");
                 }
                 last_shares_count = current_shares;
+
+                // Plot a point only on ticks where a new share was submitted
+                if (sys_module->last_submitted_diff_seq != last_diff_seq && sys_module->last_submitted_diff > 0.0f) {
+                    statsData.shareDiff = sys_module->last_submitted_diff;
+                    format_share_diff(statsData.tokens[SRC_SHARE_DIFF], statsData.shareDiff);
+                } else {
+                    statsData.shareDiff = 0.0f;
+                    strcpy(statsData.tokens[SRC_SHARE_DIFF], "null");
+                }
+                last_diff_seq = sys_module->last_submitted_diff_seq;
                 if (active_session) {
                     active_session->response_time_min = 0.0f;
                     active_session->response_time_max = 0.0f;

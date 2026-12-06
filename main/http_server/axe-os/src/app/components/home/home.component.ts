@@ -1104,6 +1104,9 @@ export class HomeComponent implements OnInit, OnDestroy {
             } else if (labelKey === 'responseTimeMax') {
               const maxVal = info.responseTimeMax && info.responseTimeMax > 0 ? info.responseTimeMax : info.responseTime;
               val = (hasNewShare && maxVal > 0) ? maxVal : null;
+            } else if (labelKey === 'shareDiff') {
+              const diffVal = info.lastSubmittedDiff ?? 0;
+              val = (hasNewShare && diffVal > 0) ? diffVal : null;
             } else {
               val = HomeComponent.getDataForLabel(labelKey, info);
             }
@@ -1599,8 +1602,10 @@ export class HomeComponent implements OnInit, OnDestroy {
       
       const rMin = this.chartDatasets['responseTimeMin'];
       const rMax = this.chartDatasets['responseTimeMax'];
+      const rShare = this.chartDatasets['shareDiff'];
       const removedMin = rMin?.[low];
       const removedMax = rMax?.[low];
+      const removedShare = rShare?.[low];
 
       // Remove point at index 'low'.
       this.dataLabel.splice(low, 1);
@@ -1621,6 +1626,12 @@ export class HomeComponent implements OnInit, OnDestroy {
         const currentMax = rMax[low];
         if (currentMax == null || removedMax > currentMax) {
           rMax[low] = removedMax;
+        }
+      }
+      if (rShare && removedShare != null) {
+        const currentShare = rShare[low];
+        if (currentShare == null || removedShare > currentShare) {
+          rShare[low] = removedShare;
         }
       }
     }
@@ -1651,7 +1662,8 @@ export class HomeComponent implements OnInit, OnDestroy {
     const metric = CHART_LABEL_TO_METRIC[label] || (label as ChartMetric);
     switch (metric) {
       case 'responseTimeMin':
-      case 'responseTimeMax':  return 0;
+      case 'responseTimeMax':
+      case 'shareDiff':        return 0;
       default:                 return undefined;
     }
   }
@@ -1677,6 +1689,7 @@ export class HomeComponent implements OnInit, OnDestroy {
       case 'fan2Rpm':          return 7000;
       case 'responseTimeMin':
       case 'responseTimeMax':  return 50;
+      case 'shareDiff':        return Math.max(2000, (info.poolDifficulty ?? 0) * 2);
       default:                 return 0;
     }
   }
@@ -1704,6 +1717,7 @@ export class HomeComponent implements OnInit, OnDestroy {
       case 'freeHeap':           return info.freeHeap;
       case 'responseTimeMin':    return info.responseTimeMin ?? info.responseTime;
       case 'responseTimeMax':    return info.responseTimeMax ?? info.responseTime;
+      case 'shareDiff':          return info.lastSubmittedDiff ?? 0;
       default:                   return 0.0;
     }
   }
@@ -1746,6 +1760,8 @@ export class HomeComponent implements OnInit, OnDestroy {
         return HashSuffixPipe.transform(value, args);
       case 'freeHeap':
         return ByteSuffixPipe.transform(value, args);
+      case 'shareDiff':
+        return DiffSuffixPipe.transform(value);
       default:
         const settings = HomeComponent.getSettingsForLabel(metric);
         return value.toLocaleString(undefined, { useGrouping: false, maximumFractionDigits: args?.tickmark ? undefined : settings.precision }) + settings.suffix;

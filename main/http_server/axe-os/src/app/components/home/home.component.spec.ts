@@ -687,6 +687,22 @@ describe('HomeComponent', () => {
       expect(component.chartDatasets['responseTimeMax'][idx2050]).toBe(60.0);
     });
 
+    it('should keep the highest share difficulty when thinning in limitDataPoints', () => {
+      component['statsLimit'] = 3;
+      component.dataLabel = [1000, 2000, 2050, 4000];
+      component.hashrateData = [100, 100, 100, 100];
+      component.powerData = [10, 10, 10, 10];
+      component.chartDatasets = {
+        shareDiff: [null, 9000, 4000, null]
+      };
+
+      component.limitDataPoints(0);
+
+      expect(component.dataLabel.length).toBe(3);
+      const idx2050 = component.dataLabel.indexOf(2050);
+      expect(component.chartDatasets['shareDiff'][idx2050]).toBe(9000);
+    });
+
     it('should clear flash timeouts on destroy', () => {
       component['shareAcceptedTimeout'] = setTimeout(() => {}, 10000) as any;
       component['shareRejectedTimeout'] = setTimeout(() => {}, 10000) as any;
@@ -779,6 +795,7 @@ describe('HomeComponent', () => {
     it('should return 0 for response time min/max and undefined for others in getMinForLabel', () => {
       expect(component.getMinForLabel('responseTimeMin')).toBe(0);
       expect(component.getMinForLabel('responseTimeMax')).toBe(0);
+      expect(component.getMinForLabel('shareDiff')).toBe(0);
       expect(component.getMinForLabel('hashrate')).toBeUndefined();
       expect(component.getMinForLabel('none')).toBeUndefined();
       expect(component.getMinForLabel(undefined)).toBeUndefined();

@@ -166,6 +166,7 @@ export class SystemApiService {
         responseTime: 10,
         responseTimeMin: 10,
         responseTimeMax: 10,
+        lastSubmittedDiff: 4200,
         responseShareBatch: 1,
         isUsingFallbackStratum: 0,
         useFallbackStratum: 0,
@@ -294,6 +295,7 @@ export class SystemApiService {
           case 'freeHeap':        statisticsList[i][j] = freeHeapData[i];     break;
           case 'responseTimeMin': statisticsList[i][j] = responseTimeData[i] ? responseTimeData[i] - 1 : null; break;
           case 'responseTimeMax': statisticsList[i][j] = responseTimeData[i] ? responseTimeData[i] + 1 : null; break;
+          case 'shareDiff': statisticsList[i][j] = responseTimeData[i] ? Math.round(responseTimeData[i] * 400) : null; break;
           case 'timestamp':       statisticsList[i][j] = timestampData[i];    break;
           default:                statisticsList[i][j] = 0;                   break;
         }

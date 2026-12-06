@@ -20,6 +20,34 @@
               class="w-full pl-9 pr-3 py-2.5 bg-transparent text-main border border-surface rounded outline-none focus:border-primary transition duration-150"
               />
           </div>
+          <div class="flex items-center gap-1" appTooltip="Max number of log lines kept in the browser" tooltipPosition="left">
+            <button
+              type="button"
+              class="btn btn-secondary p-3.5"
+              [disabled]="getMaxLogs() <= 50"
+              (click)="changeMaxLogs(-logStep)"
+              aria-label="Keep fewer log lines">
+              <i class="pi pi-minus text-lg"></i>
+            </button>
+            <input
+              type="number"
+              min="50"
+              max="5000"
+              step="50"
+              id="maxLogs"
+              formControlName="maxLogs"
+              aria-label="Maximum log lines"
+              class="w-20 text-center px-2 py-2.5 bg-transparent text-main border border-surface rounded outline-none focus:border-primary transition duration-150"
+              />
+            <button
+              type="button"
+              class="btn btn-secondary p-3.5"
+              [disabled]="getMaxLogs() >= 5000"
+              (click)="changeMaxLogs(logStep)"
+              aria-label="Keep more log lines">
+              <i class="pi pi-plus text-lg"></i>
+            </button>
+          </div>
           <button
             type="button"
             class="btn btn-secondary p-3.5"

@@ -69,6 +69,11 @@ void ASIC_result_task(void *pvParameters)
         // 3. Telemetry & Display (deferred after submission)
         double nonce_diff = target_to_diff(hash_result);
 
+        if (is_share || is_block) {
+            GLOBAL_STATE->SYSTEM_MODULE.last_submitted_diff = (float) nonce_diff;
+            GLOBAL_STATE->SYSTEM_MODULE.last_submitted_diff_seq++;
+        }
+
         SYSTEM_notify_found_nonce(GLOBAL_STATE, nonce_diff, is_block);
 
         uint32_t version_bits = asic_result->rolled_version & job->version_mask;

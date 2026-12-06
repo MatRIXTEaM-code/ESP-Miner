@@ -77,6 +77,8 @@ typedef struct SystemModule
     bool use_fallback_stratum;
     bool is_using_fallback;
     float process_time;
+    float last_submitted_diff;      // difficulty of the most recently submitted share
+    uint32_t last_submitted_diff_seq; // increments on every submitted share
     float cpu_usage;
     uint8_t current_difficulty_power;
     bool overheat_mode;
