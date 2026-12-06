@@ -42,6 +42,8 @@ typedef struct GlobalState {
     bool ASIC_initalized;
     struct {
         float process_time;
+        float last_submitted_diff;
+        uint32_t last_submitted_diff_seq;
         Scoreboard scoreboard;
         uint8_t current_difficulty_power;
     } SYSTEM_MODULE;
