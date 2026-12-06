@@ -1,4 +1,4 @@
-import { Component, Input, Output, EventEmitter } from '@angular/core';
+import { Component, ElementRef, Input, Output, EventEmitter, OnInit, OnDestroy } from '@angular/core';
 
 @Component({
     selector: 'app-modal',
@@ -6,7 +6,7 @@ import { Component, Input, Output, EventEmitter } from '@angular/core';
     styleUrls: ['./modal.component.scss'],
     standalone: false
 })
-export class ModalComponent {
+export class ModalComponent implements OnInit, OnDestroy {
   private _isVisible = false;
 
   @Input()
@@ -27,6 +27,15 @@ export class ModalComponent {
 
   @Output() close = new EventEmitter<void>();
 
-  constructor() {}
+  constructor(private host: ElementRef<HTMLElement>) {}
+
+  // Move the modal to <body> so no card/transform ancestor can trap its fixed positioning.
+  ngOnInit(): void {
+    document.body.appendChild(this.host.nativeElement);
+  }
+
+  ngOnDestroy(): void {
+    this.host.nativeElement.remove();
+  }
 }
 
