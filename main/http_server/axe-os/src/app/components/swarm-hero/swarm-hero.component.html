@@ -1,0 +1,45 @@
+<div class="sh">
+  <div class="sh-top">
+    <div>
+      <div class="sh-kicker"><span class="sh-pulse" [class.off]="online === 0"></span>{{ crossLabel }} · {{ online }} of {{ lanes.length }} online</div>
+      <div class="sh-big"><span class="sh-num">{{ shownText }}</span><span class="sh-unit">{{ shownUnit }}</span></div>
+      <div class="sh-sub">{{ power | number: '1.1-1' }} W total · {{ jth | number: '1.1-1' }} J/TH fleet efficiency</div>
+    </div>
+    @if (lanes.length > 1) {
+      <div class="sh-share" aria-label="Share of fleet hashrate">
+        <div class="sh-bar">
+          @for (l of lanes; track l.name) {
+            <div class="sh-seg" [style.width.%]="l.sharePct" [style.background]="l.color" [title]="l.name + ' ' + (l.sharePct | number: '1.0-0') + '%'"></div>
+          }
+        </div>
+        <div class="sh-legend">
+          @for (l of lanes; track l.name) {
+            <span><i [style.background]="l.color"></i>{{ l.name }} {{ l.sharePct | number: '1.0-0' }}%</span>
+          }
+        </div>
+      </div>
+    }
+  </div>
+
+  <div class="sh-lanes">
+    @for (l of lanes; track l.name) {
+      <div class="sh-lane" [class.dead]="!l.online" [style.--c]="l.color">
+        <div class="sh-who">
+          <b>{{ l.name }}</b>
+          <small>{{ l.model }}</small>
+        </div>
+        <div class="sh-track">
+          <div class="sh-fill" [style.width.%]="l.widthPct"></div>
+          <span class="sh-rate">{{ l.ghs >= 1000 ? ((l.ghs / 1000) | number: '1.2-2') + ' TH/s' : (l.ghs | number: '1.0-0') + ' GH/s' }}</span>
+        </div>
+        <div class="sh-chips">
+          <span class="chip">{{ l.jth | number: '1.1-1' }} J/TH</span>
+          <span class="chip {{ l.tempCls }}">{{ l.temp | number: '1.0-0' }} °C</span>
+          <span class="chip">{{ l.power | number: '1.0-0' }} W</span>
+          @for (b of l.badges; track b) { <span class="chip badge">{{ b }}</span> }
+          @if (!l.online) { <span class="chip hot">Offline</span> }
+        </div>
+      </div>
+    }
+  </div>
+</div>

@@ -25,6 +25,7 @@ import { NetworkEditComponent } from './components/network-edit/network.edit.com
 import { HomeComponent } from './components/home/home.component';
 import { PoolStatusComponent } from './components/pool-status/pool-status.component';
 import { DashRingsComponent } from './components/dash-rings/dash-rings.component';
+import { SwarmHeroComponent } from './components/swarm-hero/swarm-hero.component';
 import { ModalComponent } from './components/modal/modal.component';
 import { TooltipIconComponent } from './components/tooltip-icon/tooltip-icon.component';
 import { TooltipTextIconComponent } from './components/tooltip-text-icon/tooltip-text-icon.component';
@@ -91,6 +92,7 @@ const components = [
     AppLayoutModule,
     TooltipDirective,
     DashRingsComponent,
+    SwarmHeroComponent,
     PoolStatusComponent,
     CheckboxComponent,
     DropdownComponent,

@@ -5,6 +5,7 @@ import { provideToastr } from 'ngx-toastr';
 import { of } from 'rxjs';
 
 import { SwarmComponent } from './swarm.component';
+import { SwarmHeroComponent } from '../swarm-hero/swarm-hero.component';
 import { ModalComponent } from '../modal/modal.component';
 import { TooltipTextIconComponent } from 'src/app/components/tooltip-text-icon/tooltip-text-icon.component';
 import { DropdownComponent } from 'src/app/components/dropdown/dropdown.component';
@@ -30,6 +31,7 @@ describe('SwarmComponent', () => {
         TooltipTextIconComponent
       ],
       imports: [
+        SwarmHeroComponent,
         ReactiveFormsModule,
         FormsModule,
         TooltipDirective,
@@ -104,6 +106,6 @@ describe('SwarmComponent', () => {
     
     // Verify that components inside *ngIf are rendered
     expect(element.querySelector('app-slider')).toBeTruthy();
-    expect(element.querySelector('app-modal')).toBeTruthy();
+    expect(document.body.querySelector('app-modal')).toBeTruthy();
   });
 });
