@@ -1486,6 +1486,7 @@ export class HomeComponent implements OnInit, OnDestroy {
       case eChartLabel.fanRpm:           return 7000;
       case eChartLabel.fan2Rpm:          return 7000;
       case eChartLabel.responseTime:     return 50;
+      case eChartLabel.shareDiff:        return Math.max(2000, (info.poolDifficulty ?? 0) * 2);
       default:                           return 0;
     }
   }
@@ -1510,6 +1511,7 @@ export class HomeComponent implements OnInit, OnDestroy {
       case eChartLabel.wifiRssi:           return info.wifiRSSI;
       case eChartLabel.freeHeap:           return info.freeHeap;
       case eChartLabel.responseTime:       return info.responseTime;
+      case eChartLabel.shareDiff:          return info.lastSubmittedDiff ?? 0;
       default:                             return 0.0;
     }
   }
@@ -1534,6 +1536,7 @@ export class HomeComponent implements OnInit, OnDestroy {
       case eChartLabel.wifiRssi:         return {suffix: ' dBm', precision: 0};
       case eChartLabel.freeHeap:         return {suffix: ' B', precision: 0};
       case eChartLabel.responseTime:     return {suffix: ' ms', precision: 1};
+      case eChartLabel.shareDiff:        return {suffix: '', precision: 0};
       default:                           return {suffix: '', precision: 0};
     }
   }
@@ -1548,6 +1551,8 @@ export class HomeComponent implements OnInit, OnDestroy {
         return HashSuffixPipe.transform(value, args);
       case eChartLabel.freeHeap:
         return ByteSuffixPipe.transform(value, args);
+      case eChartLabel.shareDiff:
+        return DiffSuffixPipe.transform(value);
       default:
         const settings = HomeComponent.getSettingsForLabel(datasetLabel);
         return value.toLocaleString(undefined, { useGrouping: false, maximumFractionDigits: args?.tickmark ? undefined : settings.precision }) + settings.suffix;

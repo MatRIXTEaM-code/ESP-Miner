@@ -17,6 +17,7 @@ export enum eChartLabel {
     wifiRssi = 'Wi-Fi RSSI',
     freeHeap = 'Free Heap',
     responseTime = 'Response Time',
+    shareDiff = 'Share Difficulty',
     none = 'None'
 }
 
@@ -31,6 +32,7 @@ export const ChartUnitGroups: { name: string, value: string, labels: string[] }[
     { name: 'Wi-Fi RSSI (dBm)', value: 'rssi', labels: ['wifiRssi'] },
     { name: 'Free Heap (Bytes)', value: 'heap', labels: ['freeHeap'] },
     { name: 'Response Time (ms)', value: 'time', labels: ['responseTime'] },
+    { name: 'Share Difficulty', value: 'shareDiff', labels: ['shareDiff'] },
     { name: 'None', value: 'none', labels: ['none'] }
 ];
 
