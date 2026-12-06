@@ -28,6 +28,10 @@ Download a ready-to-flash `esp-miner.bin` from the [Releases](../../releases) pa
 
 ![Diagnostics health check](docs/screenshots/diagnostics.png)
 
+*Efficiency Lab on the same miner: live power, efficiency and temperature, and a step-down sweep that stops at your limits.*
+
+![Efficiency Lab sweep setup](docs/screenshots/efficiency-lab.png)
+
 ### Safety and scope
 Flashing any firmware is at your own risk. Back up your settings first (Settings > Backup). This fork has only been tested on a Bitaxe Gamma (BM1370, board 601). Automation features are off by default and can only lower voltage or frequency, or restart the miner. To go back to stock, flash the matching `esp-miner.bin` from the official [bitaxeorg/ESP-Miner releases](https://github.com/bitaxeorg/ESP-Miner/releases).
 
