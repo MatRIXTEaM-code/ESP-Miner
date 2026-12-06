@@ -8,6 +8,10 @@ export type FindingLevel = 'ok' | 'warn' | 'bad';
 export interface Finding { level: FindingLevel; area: string; text: string; }
 export interface DiagResult { findings: Finding[]; report: string; when: Date; }
 
+interface AlertsSummary {
+  enabled: boolean; hasUrl: boolean; urlHost: string; mode: number; quietEnabled: boolean; quietStart: number; quietEnd: number;
+  digestEnabled: boolean; weeklyEnabled: boolean; digestMinute: number; timezone: string; everSent: boolean; lastStatus: number; lastSecondsAgo: number;
+}
 interface MinerEvent { id: number; time: number; uptime: number; level: string; message: string; }
 
 /**
@@ -52,12 +56,13 @@ export class DiagService {
   }
 
   public async run(): Promise<DiagResult> {
-    const [info, asic, ev] = await Promise.all([
+    const [info, asic, ev, alerts] = await Promise.all([
       this.get<SystemInfo>('/api/system/info'),
       this.get<SystemAsic>('/api/system/asic'),
       this.get<{ newest: number; events: MinerEvent[] }>('/api/events?after=0'),
+      this.get<AlertsSummary>('/api/alerts'),
     ]);
-    return DiagService.analyse(info, asic, ev?.events ?? null, this, this.loadLab());
+    return DiagService.analyse(info, asic, ev?.events ?? null, this, this.loadLab(), alerts);
   }
 
   private loadLab(): { ts: number; freq: number; volt: number; watts: number; ths: number; jth: number; asicTemp: number; rejPct: number; verdict: string }[] {
@@ -68,6 +73,7 @@ export class DiagService {
   public static analyse(
     info: SystemInfo | null, asic: SystemAsic | null, events: MinerEvent[] | null, svc: DiagService,
     lab: { ts: number; freq: number; volt: number; watts: number; ths: number; jth: number; asicTemp: number; rejPct: number; verdict: string }[] = [],
+    alerts: AlertsSummary | null = null,
   ): DiagResult {
     const F: Finding[] = [];
     const ok = (area: string, text: string) => F.push({ level: 'ok', area, text });
@@ -183,6 +189,24 @@ export class DiagService {
     else if (info.isUsingFallbackStratum) { warn('Pool', 'The miner is on the fallback pool, so the main one is unreachable.'); }
     else if (info.poolConnectionInfo) { ok('Pool', String(info.poolConnectionInfo)); }
     if (Number(info.responseTime) > 800) { warn('Pool', `Slow pool responses (${f(info.responseTime, 0)} ms).`); }
+
+    // ---- Discord / alerts (the address itself is never shown, only its host)
+    if (alerts) {
+      H('Discord / alerts');
+      const mins = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+      L.push(`Web address saved: ${alerts.hasUrl ? 'yes (' + (alerts.urlHost || '?') + ')' : 'no'}   Alerts: ${alerts.enabled ? 'on' : 'off'}   Mode: ${alerts.mode === 2 ? 'everything' : 'important only'}`);
+      L.push(`Quiet hours: ${alerts.quietEnabled ? mins(alerts.quietStart) + ' to ' + mins(alerts.quietEnd) : 'off'}   Daily digest: ${alerts.digestEnabled ? 'on at ' + mins(alerts.digestMinute) : 'off'}   Weekly: ${alerts.weeklyEnabled ? 'on' : 'off'}   Time zone: ${alerts.timezone || '-'}`);
+      L.push(alerts.everSent ? `Last send: HTTP ${alerts.lastStatus} (${alerts.lastSecondsAgo >= 0 ? svc.uptimeText(alerts.lastSecondsAgo) + ' ago' : 'unknown'})` : 'Last send: none since the last restart');
+      if (!alerts.hasUrl) { warn('Discord', 'No Discord web address is saved yet. Paste it on the Alerts card and press Save.'); }
+      else if (!alerts.enabled) { warn('Discord', 'A web address is saved but alerts are switched off.'); }
+      else if (alerts.everSent && !(alerts.lastStatus >= 200 && alerts.lastStatus < 300)) {
+        warn('Discord', alerts.lastStatus === 0
+          ? 'The last alert could not be sent (no connection to Discord). See the Events list below for the reason.'
+          : `Discord refused the last alert (HTTP ${alerts.lastStatus}). Check the web address.`);
+      }
+      else if (alerts.everSent) { ok('Discord', 'The last alert was delivered.'); }
+      else { ok('Discord', 'Alerts are on. Press Send test on the Alerts card to check delivery.'); }
+    }
 
     // ---- recent events
     if (events) {

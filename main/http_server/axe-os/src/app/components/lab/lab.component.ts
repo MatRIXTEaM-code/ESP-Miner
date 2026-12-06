@@ -80,7 +80,13 @@ export class LabComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.cfg = { ...this.cfg, ...LabService.loadConfig() };
     try { this.profiles = JSON.parse(localStorage.getItem(LS_PROFILES) || '[]'); } catch { this.profiles = []; }
-    this.subs.push(this.lab.state$.subscribe(s => this.state = s));
+    this.subs.push(this.lab.state$.subscribe(s => {
+      const was = this.state?.phase;
+      this.state = s;
+      if ((was === 'settle' || was === 'measure' || was === 'restoring') && (s.phase === 'done' || s.phase === 'stopped')) {
+        this.autoSaveBest();
+      }
+    }));
     this.subs.push(this.lab.results$.subscribe(r => this.results = r));
     this.subs.push(this.lab.pending$.subscribe(p => this.pending = p));
     this.traces = this.buildTraces();
@@ -307,6 +313,17 @@ export class LabComponent implements OnInit, OnDestroy {
   }
 
   public get monthlyCost(): number { return (this.live.watts / 1000) * 24 * 30 * this.price; }
+
+  /** When a sweep ends, keep its most efficient stable point as a Quick profile (saved in this browser; nothing is applied). */
+  private autoSaveBest(): void {
+    const b = this.best;
+    if (!b) { return; }
+    const name = `Lab best ${b.freq} MHz / ${b.volt} mV`;
+    if (this.profiles.some(p => p.name === name)) { return; }
+    this.profiles = [...this.profiles, { name, freq: b.freq, volt: b.volt }].slice(-12);
+    try { localStorage.setItem(LS_PROFILES, JSON.stringify(this.profiles)); } catch { /* ignore */ }
+    this.toastr.success(`Saved "${name}" (${b.jth.toFixed(2)} J/TH). Pick it from Quick profile on the dashboard.`);
+  }
 
   public saveProfile(): void {
     const name = this.newName.trim();

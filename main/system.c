@@ -37,6 +37,7 @@
 #include "embedded_web_ui.h"
 #include "work_queue.h"
 #include "hashrate_monitor_task.h"
+#include "events/event_log.h"
 
 #define NVS_COUNTER_UPDATE_INTERVAL_MS 60 * 60 * 1000  // Update NVS once per hour
 #define NOINIT_SENTINEL_VALUE 0x4C4F4732       // "LOG2" in hex
@@ -508,6 +509,7 @@ void SYSTEM_notify_found_nonce(GlobalState * GLOBAL_STATE, double diff, uint32_t
         module->block_found++;
         module->show_new_block = true;
         ESP_LOGI(TAG, "FOUND BLOCK!!!!!!!!!!!!!!!!!!!!!! %f >= %f (count: %d)", diff, network_diff, module->block_found);
+        event_log_add(EVENT_ERROR, "BLOCK FOUND! Share difficulty %.3g beat the network target (block %d this run)", diff, module->block_found);
     }
 
     if ((uint64_t) diff <= module->best_nonce_diff) {
@@ -521,6 +523,14 @@ void SYSTEM_notify_found_nonce(GlobalState * GLOBAL_STATE, double diff, uint32_t
     suffixString((uint64_t) diff, module->best_diff_string, DIFF_STRING_SIZE, 0);
 
     ESP_LOGI(TAG, "New best difficulty: %s", module->best_diff_string);
+
+    /* one note per ten minutes at most, so a freshly reset record does not flood the log or Discord */
+    static int64_t last_best_note_us = 0;
+    int64_t now_us = esp_timer_get_time();
+    if (last_best_note_us == 0 || now_us - last_best_note_us > 600LL * 1000000LL) {
+        last_best_note_us = now_us;
+        event_log_add(EVENT_INFO, "New best share: %s", module->best_diff_string);
+    }
 }
 
 static esp_err_t ensure_overheat_mode_config() {

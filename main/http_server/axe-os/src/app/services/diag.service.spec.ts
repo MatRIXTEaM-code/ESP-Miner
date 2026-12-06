@@ -43,4 +43,13 @@ describe('DiagService', () => {
     expect(r.report).not.toContain('exampleexampleexampleexample.worker');
     expect(r.report).not.toMatch(/stratumPassword/);
   });
+
+  it('reports Discord status and flags a failed send without exposing the address', () => {
+    const a = { enabled: true, hasUrl: true, urlHost: 'discord.com', mode: 1, quietEnabled: false, quietStart: 0, quietEnd: 0,
+      digestEnabled: true, weeklyEnabled: false, digestMinute: 480, timezone: 'GMT0', everSent: true, lastStatus: 0, lastSecondsAgo: 30 };
+    const r = DiagService.analyse({ ...base } as never, null, [], svc, [], a);
+    expect(r.report).toContain('== Discord / alerts ==');
+    expect(r.report).toContain('discord.com');
+    expect(r.findings.some(f => f.area === 'Discord' && f.level === 'warn')).toBeTrue();
+  });
 });

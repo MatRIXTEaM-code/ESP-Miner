@@ -8,6 +8,8 @@
 #include "cJSON.h"
 #include "esp_crt_bundle.h"
 #include "esp_http_client.h"
+#include "esp_heap_caps.h"
+#include "lwip/netdb.h"
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
@@ -53,6 +55,12 @@ void alerts_apply_timezone(void)
 static bool url_is_discord(const char *u) { return strstr(u, "discord.com/api/webhooks") || strstr(u, "discordapp.com/api/webhooks"); }
 static bool url_is_slack(const char *u)   { return strstr(u, "hooks.slack.com/"); }
 
+extern const char google_roots_pem_start[] asm("_binary_google_roots_pem_start");
+
+static esp_err_t s_last_err = ESP_OK;
+static bool s_url_empty = false;
+static char s_diag[80] = "";
+
 /* Returns the HTTP status, or 0 when the request could not be made. */
 static int post_text(const char *url, const char *level, const char *text)
 {
@@ -84,32 +92,70 @@ static int post_text(const char *url, const char *level, const char *text)
         return 0;
     }
 
-    esp_http_client_config_t cfg = {
-        .url = url,
-        .method = HTTP_METHOD_POST,
-        .timeout_ms = 8000,
-        .crt_bundle_attach = esp_crt_bundle_attach,
-        .buffer_size = 1024,
-        .buffer_size_tx = 1024,
-    };
     int status = 0;
-    esp_http_client_handle_t c = esp_http_client_init(&cfg);
-    if (c) {
-        esp_http_client_set_header(c, "Content-Type", "application/json");
-        esp_http_client_set_post_field(c, body, (int) strlen(body));
-        if (esp_http_client_perform(c) == ESP_OK) {
-            status = esp_http_client_get_status_code(c);
+    /* Discord sits behind Cloudflare, which serves Google Trust Services chains that include a cross-signed root
+     * the pinned bundle does not hold. For Discord, trust Google's own roots first, then fall back to the bundle. */
+    for (int attempt = 0; attempt < 2 && status == 0; attempt++) {
+        bool pinned = (attempt == 0) && url_is_discord(url);
+        if (attempt == 1 && !url_is_discord(url)) {
+            break;
         }
-        esp_http_client_cleanup(c);
+        esp_http_client_config_t cfg = {
+            .url = url,
+            .method = HTTP_METHOD_POST,
+            .timeout_ms = 8000,
+            .buffer_size = 1024,
+            .buffer_size_tx = 1024,
+        };
+        if (pinned) {
+            cfg.cert_pem = (const char *) google_roots_pem_start;
+        } else {
+            cfg.crt_bundle_attach = esp_crt_bundle_attach;
+        }
+        esp_http_client_handle_t c = esp_http_client_init(&cfg);
+        if (c) {
+            esp_http_client_set_header(c, "Content-Type", "application/json");
+            esp_http_client_set_post_field(c, body, (int) strlen(body));
+            s_diag[0] = '\0';
+            s_last_err = esp_http_client_perform(c);
+            if (s_last_err == ESP_OK) {
+                status = esp_http_client_get_status_code(c);
+            } else {
+                int tls_code = 0, tls_flags = 0;
+                esp_http_client_get_and_clear_last_tls_error(c, &tls_code, &tls_flags);
+                int dns_ok = 0;
+                struct addrinfo hints = {.ai_family = AF_INET, .ai_socktype = SOCK_STREAM}, *res = NULL;
+                if (getaddrinfo("discord.com", "443", &hints, &res) == 0) { dns_ok = 1; }
+                if (res) { freeaddrinfo(res); }
+                snprintf(s_diag, sizeof(s_diag), "%s, dns %s, tls 0x%x, flags 0x%x",
+                         pinned ? "google roots" : "bundle", dns_ok ? "ok" : "failed",
+                         (unsigned) (tls_code < 0 ? -tls_code : tls_code), (unsigned) tls_flags);
+            }
+            esp_http_client_cleanup(c);
+        }
     }
     free(body);
     return status;
 }
 
+/* After a failed send, later sends wait 30 s, 1 min, 2 min ... up to 15 min, so an outage costs one note, not hundreds.
+ * The Test button always tries. */
+static int s_fail_streak = 0;
+static int s_skipped = 0;
+static int64_t s_next_try_us = 0;
+static bool s_force = false;
+
 static bool send_now(const char *level, const char *text, int *status_out)
 {
     char *url = nvs_config_get_string(NVS_CONFIG_ALERT_URL);
     int status = 0;
+    s_url_empty = !(url && url[0]);
+    if (!s_force && s_fail_streak > 0 && esp_timer_get_time() < s_next_try_us) {
+        s_skipped++;
+        free(url);
+        if (status_out) { *status_out = 0; }
+        return false;
+    }
     if (url && url[0] && s_send_lock && xSemaphoreTake(s_send_lock, pdMS_TO_TICKS(15000)) == pdTRUE) {
         status = post_text(url, level, text);
         s_last_status = status;
@@ -120,15 +166,38 @@ static bool send_now(const char *level, const char *text, int *status_out)
     free(url);
     if (status_out) { *status_out = status; }
     bool ok = status >= 200 && status < 300;
-    if (!ok) {
+    if (ok) {
+        if (s_fail_streak > 0) {
+            event_log_add(EVENT_INFO, "Alerts are reaching Discord again (%d skipped meanwhile)", s_skipped);
+        }
+        s_fail_streak = 0;
+        s_skipped = 0;
+    } else {
         ESP_LOGW(TAG, "alert not delivered (status %d)", status);
+        if (s_fail_streak < 30) { s_fail_streak++; }
+        int shift = s_fail_streak > 6 ? 5 : s_fail_streak - 1;
+        int delay_s = 30 << shift;
+        if (delay_s > 900) { delay_s = 900; }
+        s_next_try_us = esp_timer_get_time() + (int64_t) delay_s * 1000000LL;
+        if (s_fail_streak == 1 || s_force) {
+            if (status == 0) {
+                event_log_add(EVENT_WARN, "Alert not sent: %s (%s), free block %u B. Will retry in %d s",
+                              (s_url_empty ? "no web address saved" : esp_err_to_name(s_last_err)), s_diag,
+                              (unsigned) heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL), delay_s);
+            } else {
+                event_log_add(EVENT_WARN, "Alert not delivered (HTTP %d). Will retry in %d s", status, delay_s);
+            }
+        }
     }
     return ok;
 }
 
 bool alerts_send_test(int *status_out)
 {
-    return send_now("info", "Test alert. If you can read this, alerts work.", status_out);
+    s_force = true;
+    bool ok = send_now("info", "Test alert. If you can read this, alerts work.", status_out);
+    s_force = false;
+    return ok;
 }
 
 static const char *level_name(uint8_t l) { return l == EVENT_ERROR ? "error" : l == EVENT_WARN ? "warning" : "info"; }
@@ -325,6 +394,9 @@ static void alerts_task(void *arg)
         while ((n = event_log_read(last_id, buf, BATCH, &newest)) > 0) {
             for (size_t i = 0; i < n; i++) {
                 last_id = buf[i].id;
+                if (strncmp(buf[i].msg, "Alert not ", 10) == 0) {
+                    continue;     /* our own failure notes: never alert on them, or a failure repeats forever */
+                }
                 if (strncmp(buf[i].msg, "Wi-Fi connection lost", 21) == 0) {
                     s_wifi_lost_us = esp_timer_get_time();
                 } else if (strncmp(buf[i].msg, "Wi-Fi connected", 15) == 0 && s_wifi_lost_us > 0) {

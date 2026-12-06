@@ -93,11 +93,13 @@ static void monitor_task(void *arg)
     /* previous states: start from the current ones so nothing is reported at boot */
     bool prev_connected = sys->is_connected;
     bool prev_pool_down = sys->pools_unavailable;
+    bool prev_fallback = sys->is_using_fallback;
     bool prev_overheat = sys->overheat_mode;
     bool prev_hw_fault = sys->hardware_fault;
     bool prev_paused = sys->mining_paused;
     uint16_t prev_power_fault = sys->power_fault;
 
+    watch_t w_pool_slow = {0};
     watch_t w_temp = {0}, w_vr = {0}, w_fan = {0}, w_power_zero = {0}, w_power_high = {0}, w_hash_zero = {0};
 
     /* efficiency */
@@ -125,6 +127,10 @@ static void monitor_task(void *arg)
             } else {
                 event_log_add(EVENT_INFO, "Pool connected: %s", sys->pool_connection_info);
             }
+        }
+        if (sys->is_using_fallback != prev_fallback) {
+            prev_fallback = sys->is_using_fallback;
+            event_log_add(prev_fallback ? EVENT_WARN : EVENT_INFO, prev_fallback ? "Switched to the fallback pool" : "Back on the primary pool");
         }
         if (sys->overheat_mode != prev_overheat) {
             prev_overheat = sys->overheat_mode;
@@ -168,6 +174,10 @@ static void monitor_task(void *arg)
         r = watch_update(&w_fan, pm->fan_perc >= 30.0f && pm->fan_rpm == 0, SAMPLES_PER_MIN);
         if (r > 0) event_log_add(EVENT_WARN, "Fan 1 reports 0 rpm while set to %.0f%%", (double) pm->fan_perc);
         if (r < 0) event_log_add(EVENT_INFO, "Fan 1 is turning again");
+
+        r = watch_update(&w_pool_slow, !sys->pools_unavailable && sys->response_time > 800.0f, SAMPLES_PER_MIN * 5);
+        if (r > 0) event_log_add(EVENT_WARN, "Pool responses are slow (%.0f ms for 5 minutes)", (double) sys->response_time);
+        if (r < 0) event_log_add(EVENT_INFO, "Pool responses are normal again");
 
         bool hashing = sys->hashrate_1m > 100.0f && !sys->mining_paused;
         r = watch_update(&w_power_zero, hashing && uptime > 300 && pm->power < 0.5f, SAMPLES_PER_MIN);
