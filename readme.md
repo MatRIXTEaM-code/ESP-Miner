@@ -31,7 +31,9 @@ Flashing any firmware is at your own risk. Back up your settings first (Settings
 If these features are useful to you, you can support the fork's development: [PayPal](https://www.paypal.com/paypalme/DiscForgeUK). Donations are optional, support only this fork, and are not a payment to the upstream ESP-Miner project.
 
 ## Community
-The ESP-Miner firmware is maintained by OSMU which hosts it's own discussion forum at [Forum](https://osmu.xyz).
+**MatRIXTEaM Miners Discord:** [discord.gg/aEynQR4qK](https://discord.gg/aEynQR4qK). Help, show-your-miner and feedback channels for this fork (`#bitaxe-help`) and the NerdQAxe++ fork (`#nerdqaxe-help`). Bugs for this fork go in [GitHub issues](https://github.com/MatRIXTEaM-code/ESP-Miner/issues).
+
+The upstream ESP-Miner firmware is maintained by OSMU which hosts it's own discussion forum at [Forum](https://osmu.xyz).
 
 If you are looking for premade images to load on your Bitaxe, check out the [latest release](https://github.com/bitaxeorg/ESP-Miner/releases/latest) page. Maybe you want [instructions](https://github.com/bitaxeorg/ESP-Miner/blob/master/flashing.md) for loading factory images.
 
