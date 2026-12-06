@@ -22,8 +22,13 @@ export class LogsComponent implements OnInit, OnDestroy, AfterViewChecked {
 
   public stopScroll: boolean = false;
 
-  @ViewChild('scrollContainer') private scrollContainer!: ElementRef;
+  public static readonly MIN_LOGS = 50;
+  public static readonly MAX_LOGS = 5000;
+  public static readonly DEFAULT_LOGS = 256;
+  public static readonly LOG_STEP = 50;
+  private static readonly STORAGE_KEY = 'logsMaxLines';
 
+  @ViewChild('scrollContainer') private scrollContainer!: ElementRef;
 
   @Input() uri = '';
 
@@ -38,8 +43,63 @@ export class LogsComponent implements OnInit, OnDestroy, AfterViewChecked {
     this.subscribeLogs();
 
     this.form = this.fb.group({
-      filter: ["", [Validators.required]]
+      filter: ["", [Validators.required]],
+      maxLogs: [
+        LogsComponent.loadMaxLogs(),
+        [Validators.required, Validators.min(LogsComponent.MIN_LOGS), Validators.max(LogsComponent.MAX_LOGS)]
+      ]
     });
+
+    this.form.get('maxLogs')?.valueChanges.subscribe(() => {
+      this.trimLogs();
+      LogsComponent.saveMaxLogs(this.getMaxLogs());
+    });
+  }
+
+  private static loadMaxLogs(): number {
+    try {
+      const stored = Number(localStorage.getItem(LogsComponent.STORAGE_KEY));
+      if (Number.isFinite(stored) && stored >= LogsComponent.MIN_LOGS && stored <= LogsComponent.MAX_LOGS) {
+        return Math.round(stored);
+      }
+    } catch {
+      // storage unavailable (private mode etc.) - use the default
+    }
+    return LogsComponent.DEFAULT_LOGS;
+  }
+
+  private static saveMaxLogs(value: number) {
+    try {
+      localStorage.setItem(LogsComponent.STORAGE_KEY, String(value));
+    } catch {
+      // ignore
+    }
+  }
+
+  /** Current buffer size, always clamped to the allowed range. */
+  public getMaxLogs(): number {
+    const value = Number(this.form?.get('maxLogs')?.value);
+    if (!Number.isFinite(value)) {
+      return LogsComponent.DEFAULT_LOGS;
+    }
+    return Math.min(LogsComponent.MAX_LOGS, Math.max(LogsComponent.MIN_LOGS, Math.round(value)));
+  }
+
+  public changeMaxLogs(delta: number) {
+    this.form.get('maxLogs')?.setValue(
+      Math.min(LogsComponent.MAX_LOGS, Math.max(LogsComponent.MIN_LOGS, this.getMaxLogs() + delta))
+    );
+  }
+
+  public get logStep(): number {
+    return LogsComponent.LOG_STEP;
+  }
+
+  private trimLogs() {
+    const max = this.getMaxLogs();
+    if (this.logs.length > max) {
+      this.logs.splice(0, this.logs.length - max);
+    }
   }
 
   ngOnDestroy(): void {
@@ -82,9 +142,7 @@ export class LogsComponent implements OnInit, OnDestroy, AfterViewChecked {
               this.logs.push({ className: `max-w-full text-monospace ${className}`, text: completeLine });
             }
 
-            if (this.logs.length > 256) {
-              this.logs.shift();
-            }
+            this.trimLogs();
           }
         },
         error: (error) => {

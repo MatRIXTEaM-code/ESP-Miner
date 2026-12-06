@@ -12,6 +12,7 @@
 #define EPSILON 0.0001f
 #define POLL_TIME_MS 100
 #define LOG_TIME_MS 2000
+#define SENSOR_LOST_TIMEOUT_MS 10000 // all ASIC temp sensors invalid for this long -> fan to 100%
 
 #define PID_P 5.0
 #define PID_I 0.1
@@ -56,6 +57,8 @@ void FAN_CONTROLLER_task(void * pvParameters)
     uint16_t pid_output_min = 0;
     int log_counter = 0;
     float filtered_input = -1.0f;
+    bool had_valid_temp = false;
+    int sensor_lost_ms = 0;
 
     GlobalState * GLOBAL_STATE = (GlobalState *) pvParameters;
 
@@ -87,13 +90,22 @@ void FAN_CONTROLLER_task(void * pvParameters)
                     pid_set_output_limits(&pid, pid_output_min, 100);
                 }
 
-                if (power_management->chip_temp_avg > 0) { // Ignore uninitialized or invalid temperature readings
+                // Use the hottest valid ASIC sensor; fall back to whichever one still works.
+                // Readings <= 0 are uninitialized or invalid.
+                float t1 = power_management->chip_temp_avg;
+                float t2 = power_management->chip_temp2_avg;
+                bool t1_valid = t1 > 0;
+                bool t2_valid = t2 > 0;
+
+                if (t1_valid || t2_valid) {
                     float raw_temp;
-                    if (power_management->chip_temp2_avg > power_management->chip_temp_avg) {
-                        raw_temp = power_management->chip_temp2_avg;
+                    if (t1_valid && t2_valid) {
+                        raw_temp = t1 > t2 ? t1 : t2;
                     } else {
-                        raw_temp = power_management->chip_temp_avg;
+                        raw_temp = t1_valid ? t1 : t2;
                     }
+                    had_valid_temp = true;
+                    sensor_lost_ms = 0;
                     
                     // Simple EMA filter to reduce jitter from sensor noise
                     // alpha = 0.2 means 20% new value, 80% old value
@@ -121,6 +133,13 @@ void FAN_CONTROLLER_task(void * pvParameters)
                     if (log_counter >= LOG_TIME_MS) {
                         log_counter -= LOG_TIME_MS;
                         ESP_LOGI(TAG, "Temp: %.1f°C, SetPoint: %.1f°C, Output: %.1f%%", pid_input, pid_setPoint, pid_output);
+                    }
+                } else if (had_valid_temp) {
+                    // Sensors worked before and are all invalid now: hold the last speed briefly
+                    // (ignores one-off read glitches), then fail safe to full speed.
+                    sensor_lost_ms += POLL_TIME_MS;
+                    if (sensor_lost_ms >= SENSOR_LOST_TIMEOUT_MS) {
+                        update_fan_speed(GLOBAL_STATE, 100.0f, "Sensor lost");
                     }
                 } else {
                     update_fan_speed(GLOBAL_STATE, 70.0f, "Startup");
