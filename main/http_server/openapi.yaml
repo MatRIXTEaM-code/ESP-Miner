@@ -339,6 +339,8 @@ components:
         - sharesRejectedReasons
         - smallCoreCount
         - ssid
+        - ssid2
+        - wifiOnBackup
         - ipv4
         - ipv6
         - stratumExtranonceSubscribe
@@ -621,6 +623,12 @@ components:
         ssid:
           type: string
           description: Connected WiFi network SSID
+        ssid2:
+          type: string
+          description: Backup WiFi network SSID (empty when none is saved)
+        wifiOnBackup:
+          type: boolean
+          description: True while connected through the backup WiFi network
         ipv4:
           type: string
           description: IPv4 address
@@ -999,6 +1007,17 @@ components:
           maxLength: 63
           examples:
             - "MySecurePassword123"
+        ssid2:
+          type: string
+          description: Backup WiFi network SSID, tried when the main one cannot be reached (empty = none)
+          minLength: 0
+          maxLength: 32
+        wifiPass2:
+          type: string
+          description: Backup WiFi network password
+          writeOnly: true
+          minLength: 0
+          maxLength: 63
         hostname:
           type: string
           description: Device hostname

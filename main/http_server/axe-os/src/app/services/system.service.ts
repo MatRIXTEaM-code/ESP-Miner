@@ -162,6 +162,8 @@ export class SystemApiService {
         lastSubmittedDiff: 4200,
         shareRate: 7,
         safeMode: false,
+        ssid2: '',
+        wifiOnBackup: false,
         rejectRate: 0,
         responseShareBatch: 1,
         isUsingFallbackStratum: 0,

@@ -53,6 +53,8 @@ static SemaphoreHandle_t nvs_cache_mutex = NULL;
 static Settings settings[NVS_CONFIG_COUNT] = {
     [NVS_CONFIG_WIFI_SSID]                             = {.nvs_key_name = "wifissid",        .type = TYPE_STR,   .default_value = {.str = (char *)CONFIG_ESP_WIFI_SSID},                .rest_name = "ssid",                               .min = 1,  .max = 32},
     [NVS_CONFIG_WIFI_PASS]                             = {.nvs_key_name = "wifipass",        .type = TYPE_STR,   .default_value = {.str = (char *)CONFIG_ESP_WIFI_PASSWORD},            .rest_name = "wifiPass",                           .min = 0,  .max = 63},
+    [NVS_CONFIG_WIFI_SSID2]                            = {.nvs_key_name = "wifissid2",       .type = TYPE_STR,   .default_value = {.str = ""},                                          .rest_name = "ssid2",                              .min = 0,  .max = 32},
+    [NVS_CONFIG_WIFI_PASS2]                            = {.nvs_key_name = "wifipass2",       .type = TYPE_STR,   .default_value = {.str = ""},                                          .rest_name = "wifiPass2",                          .min = 0,  .max = 63},
     [NVS_CONFIG_HOSTNAME]                              = {.nvs_key_name = "hostname",        .type = TYPE_STR,   .default_value = {.str = (char *)CONFIG_LWIP_LOCAL_HOSTNAME},          .rest_name = "hostname",                           .min = 1,  .max = 32},
 
     [NVS_CONFIG_POOL]                                  = {.nvs_key_name = "pool",            .type = TYPE_STR,   .default_value = {.str = ""},                                          .rest_name = "pools",                              .min = 0,  .max = NVS_STR_LIMIT, .array_size = MAX_POOLS},

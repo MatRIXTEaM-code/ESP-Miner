@@ -111,6 +111,7 @@ typedef struct SystemModule
     bool overheat_mode;
     bool mining_paused;
     bool pools_unavailable;
+    bool wifi_on_backup; // true while connected through the backup Wi-Fi network
     uint16_t power_fault;
     uint32_t lastClockSync;
     bool is_screen_active;
