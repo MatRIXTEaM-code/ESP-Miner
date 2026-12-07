@@ -161,6 +161,7 @@ export class SystemApiService {
         responseTime: 10,
         lastSubmittedDiff: 4200,
         shareRate: 7,
+        safeMode: false,
         rejectRate: 0,
         responseShareBatch: 1,
         isUsingFallbackStratum: 0,

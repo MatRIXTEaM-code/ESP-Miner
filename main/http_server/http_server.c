@@ -326,11 +326,69 @@ static void normalize_hostname(char *hostname, size_t max_len) {
     }
 }
 
+// DNS-rebinding guard: a hostile web page can point its own domain at the miner's private address,
+// so the browser then sends "Host: thatdomain.com". Only an IP literal, the miner's own name,
+// single-label names, localhost and the usual local-network suffixes are accepted. A public domain
+// always has a dot and a public suffix, so it is refused.
+static bool host_header_ok(httpd_req_t * req)
+{
+    char h[128];
+    esp_err_t e = httpd_req_get_hdr_value_str(req, "Host", h, sizeof(h));
+    if (e == ESP_ERR_NOT_FOUND) {
+        return true; // HTTP/1.0 client without a Host header
+    }
+    if (e != ESP_OK) {
+        return false;
+    }
+    if (h[0] == '[') {
+        return true; // IPv6 literal
+    }
+    char * colon = strchr(h, ':');
+    if (colon) {
+        *colon = '\0';
+    }
+    size_t n = strlen(h);
+    while (n > 0 && h[n - 1] == '.') {
+        h[--n] = '\0'; // trailing dot of a fully-qualified name
+    }
+    if (n == 0) {
+        return false;
+    }
+    for (size_t i = 0; i < n; i++) {
+        if (h[i] >= 'A' && h[i] <= 'Z') {
+            h[i] = (char) (h[i] + 32);
+        }
+    }
+    struct in_addr tmp;
+    if (inet_aton(h, &tmp)) {
+        return true; // IPv4 literal
+    }
+    if (strchr(h, '.') == NULL) {
+        return true; // single label: the miner, localhost, a NAS
+    }
+    static const char * const suffixes[] = {".local", ".lan", ".home", ".home.arpa", ".internal", ".localdomain"};
+    for (size_t i = 0; i < sizeof(suffixes) / sizeof(suffixes[0]); i++) {
+        size_t sl = strlen(suffixes[i]);
+        if (n > sl && strcmp(h + n - sl, suffixes[i]) == 0) {
+            return true;
+        }
+    }
+    char * hostname = nvs_config_get_string(NVS_CONFIG_HOSTNAME);
+    bool same = hostname && strcasecmp(h, hostname) == 0;
+    free(hostname);
+    return same;
+}
+
 esp_err_t is_network_allowed(httpd_req_t * req)
 {
     if (GLOBAL_STATE->SYSTEM_MODULE.ap_enabled == true) {
         ESP_LOGI(CORS_TAG, "Device in AP mode. Allowing CORS.");
         return ESP_OK;
+    }
+
+    if (!host_header_ok(req)) {
+        ESP_LOGE(CORS_TAG, "denied: Host header is not a local name (possible DNS rebinding)");
+        return ESP_FAIL;
     }
 
     int sockfd = httpd_req_to_sockfd(req);
@@ -480,14 +538,43 @@ static esp_err_t set_content_type_from_file(httpd_req_t * req, const char * file
     return httpd_resp_set_type(req, type);
 }
 
+/* Headers that keep the web page from being framed, sniffed or leaking its address */
+static void set_security_headers(httpd_req_t * req)
+{
+    httpd_resp_set_hdr(req, "X-Content-Type-Options", "nosniff");
+    httpd_resp_set_hdr(req, "X-Frame-Options", "DENY");
+    httpd_resp_set_hdr(req, "Referrer-Policy", "no-referrer");
+}
+
 esp_err_t set_cors_headers(httpd_req_t * req)
 {
     esp_err_t err;
 
-    err = httpd_resp_set_hdr(req, "Access-Control-Allow-Origin", "*");
-    if (err != ESP_OK) {
-        return ESP_FAIL;
+    // Echo back the caller's own Origin instead of a wildcard. The request has already passed
+    // is_network_allowed(), so this only says "yes" to that same private-network origin. No Origin
+    // header means a same-origin or non-browser call, which needs no CORS header at all.
+    // The header value must outlive this call (httpd keeps the pointer), hence the static buffer;
+    // the server handles one request at a time.
+    static char s_origin[96];
+    s_origin[0] = '\0';
+    if (httpd_req_get_hdr_value_str(req, "Origin", s_origin, sizeof(s_origin)) == ESP_OK) {
+        bool ok = (strncmp(s_origin, "http://", 7) == 0 || strncmp(s_origin, "https://", 8) == 0);
+        for (const char * c = s_origin; ok && *c; c++) {
+            bool good = (*c >= '0' && *c <= '9') || (*c >= 'a' && *c <= 'z') || (*c >= 'A' && *c <= 'Z') ||
+                        *c == '.' || *c == ':' || *c == '/' || *c == '-' || *c == '[' || *c == ']' || *c == '_';
+            if (!good) {
+                ok = false;
+            }
+        }
+        if (ok) {
+            err = httpd_resp_set_hdr(req, "Access-Control-Allow-Origin", s_origin);
+            if (err != ESP_OK) {
+                return ESP_FAIL;
+            }
+            httpd_resp_set_hdr(req, "Vary", "Origin");
+        }
     }
+    set_security_headers(req);
 
     err = httpd_resp_set_hdr(req, "Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS");
     if (err != ESP_OK) {
@@ -576,6 +663,10 @@ static esp_err_t rest_common_get_handler_spiffs(httpd_req_t * req)
 
     rest_server_context_t * rest_context = (rest_server_context_t *) req->user_ctx;
     strlcpy(filepath, rest_context->base_path, filePathLength);
+    if (strstr(req->uri, "..") != NULL) {
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Bad path");
+        return ESP_FAIL;
+    }
     if (req->uri[strlen(req->uri) - 1] == '/') {
         strlcat(filepath, "/index.html", filePathLength);
     } else {
@@ -649,6 +740,7 @@ static esp_err_t rest_common_get_handler_embedded(httpd_req_t * req)
     const EmbeddedFile *ef = get_embedded_file(rel_path);
     if (ef != NULL) {
         set_content_type_from_file(req, rel_path);
+        set_security_headers(req);
         if (req->uri[strlen(req->uri) - 1] != '/') {
             httpd_resp_set_hdr(req, "Cache-Control", "max-age=2592000");
         }

@@ -457,6 +457,9 @@ components:
         lastSubmittedDiff:
           type: number
           description: Difficulty of the most recently submitted share
+        safeMode:
+          type: boolean
+          description: True after three crashes in a row; optional features are off until a power cycle
         shareRate:
           type: number
           description: Accepted shares per minute over the last 5 minutes

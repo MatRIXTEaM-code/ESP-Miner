@@ -9,6 +9,7 @@
 #include "esp_timer.h"
 #include "global_state.h"
 #include "system_api_json.h"
+#include "safe_mode.h"
 #include "system.h"
 #include "nvs_config.h"
 #include "sv2_protocol.h"
@@ -75,6 +76,7 @@ static void system_api_add_telemetry(cJSON *root, GlobalState *g) {
     cJSON_AddNumberToObject(root, "poolDifficulty", g->pool_difficulty);
     cJSON_AddFloatToObject(root, "responseTime", g->SYSTEM_MODULE.response_time);
     cJSON_AddFloatToObject(root, "lastSubmittedDiff", g->SYSTEM_MODULE.last_submitted_diff);
+    cJSON_AddBoolToObject(root, "safeMode", g_safe_mode);
     cJSON_AddFloatToObject(root, "shareRate", g->SYSTEM_MODULE.share_rate);
     cJSON_AddFloatToObject(root, "rejectRate", g->SYSTEM_MODULE.reject_rate);
     cJSON_AddNumberToObject(root, "responseShareBatch", g->SYSTEM_MODULE.response_share_batch);
