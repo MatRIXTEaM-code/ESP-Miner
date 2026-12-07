@@ -30,6 +30,10 @@
 #include "log_buffer.h"
 #include "setup_ble.h"
 #include "esp_ota_ops.h"
+#include "esp_system.h"
+#include "esp_timer.h"
+#include "safe_mode.h"
+#include "events/reboot_log.h"
 #include "otp/otp.h"
 #include "mqtt/mqtt_pub.h"
 #include "events/event_monitor.h"
@@ -63,6 +67,44 @@ static void *cjson_malloc_psram(size_t size)
 static void cjson_free_psram(void *ptr)
 {
     free(ptr);
+}
+
+bool g_safe_mode = false;
+
+// The streak survives a software or panic reset, but not a power cycle (then the magic is wrong).
+static RTC_NOINIT_ATTR uint32_t s_crash_magic;
+static RTC_NOINIT_ATTR uint32_t s_crash_streak;
+#define CRASH_MAGIC 0xC0FFEE11u
+
+static void crash_streak_clear(void * arg)
+{
+    (void) arg;
+    if (!g_safe_mode) {
+        s_crash_streak = 0;
+    }
+}
+
+// Three crashes in a row (panic or watchdog) switch the optional features off, so the core mining
+// and the web page keep working while the cause is found. A power cycle clears it.
+static void crash_guard_init(void)
+{
+    esp_reset_reason_t r = esp_reset_reason();
+    if (s_crash_magic != CRASH_MAGIC) {
+        s_crash_magic = CRASH_MAGIC;
+        s_crash_streak = 0;
+    }
+    bool crashed = (r == ESP_RST_PANIC || r == ESP_RST_INT_WDT || r == ESP_RST_TASK_WDT || r == ESP_RST_WDT);
+    s_crash_streak = crashed ? s_crash_streak + 1 : (r == ESP_RST_POWERON ? 0 : s_crash_streak);
+    g_safe_mode = s_crash_streak >= 3;
+    if (g_safe_mode) {
+        ESP_LOGE(TAG, "SAFE MODE: %u crashes in a row, optional features are off until a power cycle", (unsigned) s_crash_streak);
+    }
+    // a boot that stays up for 3 minutes counts as healthy
+    static esp_timer_handle_t t;
+    const esp_timer_create_args_t a = {.callback = crash_streak_clear, .name = "crash_clear"};
+    if (esp_timer_create(&a, &t) == ESP_OK) {
+        esp_timer_start_once(t, 180ULL * 1000000ULL);
+    }
 }
 
 void app_main(void)
@@ -106,6 +148,10 @@ void app_main(void)
         ESP_LOGE(TAG, "Failed to init NVS");
         return;
     }
+
+    crash_guard_init();
+    // one small record per start, kept across restarts (shown on the Events page)
+    reboot_log_record_boot();
 
     // Check firmware version migration (resets useCustomWWW on update/downgrade)
     SYSTEM_check_firmware_migration();
@@ -184,21 +230,25 @@ void app_main(void)
         // load the TOTP login state before the API accepts requests
         otp_init();
 
-        // event log + watchers (RAM only)
-        event_monitor_start(&GLOBAL_STATE);
+        // event log + watchers (RAM only); skipped in safe mode
+        if (!g_safe_mode) {
+            event_monitor_start(&GLOBAL_STATE);
+        }
 
         // start the API for AxeOS
         start_rest_server(&GLOBAL_STATE);
 
-        // optional MQTT publisher (off unless enabled in Settings)
-        mqtt_pub_start(&GLOBAL_STATE);
+        if (!g_safe_mode) {
+            // optional MQTT publisher (off unless enabled in Settings)
+            mqtt_pub_start(&GLOBAL_STATE);
 
-        // optional alerts to a web address (off unless enabled in Settings)
-        alerts_start(&GLOBAL_STATE);
-        // optional automation (hang recovery, eco window, thermal governor); all off unless enabled in Settings
-        automation_start(&GLOBAL_STATE);
-        // short in-memory history of accepted/rejected shares for the Scoreboard chart
-        share_history_start(&GLOBAL_STATE);
+            // optional alerts to a web address (off unless enabled in Settings)
+            alerts_start(&GLOBAL_STATE);
+            // optional automation (hang recovery, eco window, thermal governor); all off unless enabled in Settings
+            automation_start(&GLOBAL_STATE);
+            // short in-memory history of accepted/rejected shares for the Scoreboard chart
+            share_history_start(&GLOBAL_STATE);
+        }
     }
 
     // Pre-cache partition descriptions and space usage percentage
