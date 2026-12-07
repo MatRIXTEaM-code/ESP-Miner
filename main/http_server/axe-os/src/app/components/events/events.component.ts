@@ -18,6 +18,19 @@ interface EventsResponse {
   events: MinerEvent[];
 }
 
+interface RebootRecord {
+  seq: number;
+  time: number;        // unix seconds, 0 when the miner clock was not set yet
+  totalUptime: number; // lifetime uptime when that boot started
+  ranFor: number;      // how long the run before it lasted, -1 when unknown
+  reason: string;
+}
+
+interface RebootsResponse {
+  coredumpBytes: number;
+  reboots: RebootRecord[];
+}
+
 const POLL_MS = 5000;
 const KEEP = 200;
 
@@ -37,12 +50,17 @@ export class EventsComponent implements OnInit, OnDestroy {
   public filter: 'all' | 'warn' | 'error' = 'all';
   public query = '';
 
+  /** newest first */
+  public reboots: RebootRecord[] = [];
+  public coredumpBytes = 0;
+
   private lastId = 0;
   private timer?: ReturnType<typeof setInterval>;
 
   constructor(private http: HttpClient) {}
 
   ngOnInit(): void {
+    this.loadReboots();
     this.poll();
     this.timer = setInterval(() => this.poll(), POLL_MS);
   }
@@ -51,6 +69,31 @@ export class EventsComponent implements OnInit, OnDestroy {
     if (this.timer) {
       clearInterval(this.timer);
     }
+  }
+
+  private loadReboots(): void {
+    if (environment.mock) {
+      return;
+    }
+    this.http.get<RebootsResponse>('/api/reboots').subscribe({
+      next: res => {
+        this.reboots = (res.reboots ?? []).slice().reverse();
+        this.coredumpBytes = res.coredumpBytes ?? 0;
+      },
+      error: () => { /* older firmware or unreachable: the card just stays hidden */ }
+    });
+  }
+
+  public isProblem(r: RebootRecord): boolean {
+    return r.reason.startsWith('crash') || r.reason.startsWith('watchdog') || r.reason.startsWith('brownout');
+  }
+
+  public rebootWhen(r: RebootRecord): string {
+    return r.time > 0 ? new Date(r.time * 1000).toLocaleString() : 'clock not set yet';
+  }
+
+  public ranText(r: RebootRecord): string {
+    return r.ranFor >= 0 ? this.duration(r.ranFor) : '-';
   }
 
   private poll(): void {

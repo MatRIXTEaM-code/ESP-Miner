@@ -18,6 +18,8 @@ export enum eChartLabel {
     freeHeap = 'Free Heap',
     responseTime = 'Response Time',
     shareDiff = 'Share Difficulty',
+    shareRate = 'Shares / min',
+    rejectRate = 'Rejected / min',
     none = 'None'
 }
 
@@ -33,6 +35,7 @@ export const ChartUnitGroups: { name: string, value: string, labels: string[] }[
     { name: 'Free Heap (Bytes)', value: 'heap', labels: ['freeHeap'] },
     { name: 'Response Time (ms)', value: 'time', labels: ['responseTime'] },
     { name: 'Share Difficulty', value: 'shareDiff', labels: ['shareDiff'] },
+    { name: 'Shares per minute', value: 'shareRate', labels: ['shareRate', 'rejectRate'] },
     { name: 'None', value: 'none', labels: ['none'] }
 ];
 

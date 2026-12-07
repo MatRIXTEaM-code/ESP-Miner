@@ -213,7 +213,7 @@
             <span class="font-medium cursor-pointer" appTooltip="{{info.bestSessionDiff | number:'1.0-0'}}" tooltipPosition="bottom">
               {{info.bestSessionDiff | diffSuffix}}
             </span>
-            <span class="text-secondary text-lg">session best</span>
+            <span class="text-secondary text-lg">&nbsp;session best</span>
           </div>
         </div>
       </div>
@@ -660,6 +660,23 @@
               </div>
               <div>
                 <span>{{ info.totalUptimeSeconds | dateAgo: { intervals: 2, strict:true, short:false } }}</span>
+              </div>
+            </div>
+          }
+
+          @if (info.freeHeap) {
+            <div class="flex flex-nowrap mb-1">
+              <div class="w-24 shrink-0 text-secondary">
+                <tooltip-text-icon
+                  text="Memory"
+                  tooltip="Free memory now, and the lowest it has ever been since the last restart. If the lowest figure keeps falling, report it."
+                />
+              </div>
+              <div>
+                <span>{{ info.freeHeap / 1048576 | number:'1.1-1' }} MB free</span>
+                @if (info.minFreeHeap) {
+                  <span class="text-secondary"> (lowest {{ info.minFreeHeap / 1048576 | number:'1.1-1' }} MB)</span>
+                }
               </div>
             </div>
           }

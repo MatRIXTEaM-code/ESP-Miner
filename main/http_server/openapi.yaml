@@ -457,6 +457,12 @@ components:
         lastSubmittedDiff:
           type: number
           description: Difficulty of the most recently submitted share
+        shareRate:
+          type: number
+          description: Accepted shares per minute over the last 5 minutes
+        rejectRate:
+          type: number
+          description: Rejected shares per minute over the last 5 minutes
         responseShareBatch:
           type: number
           description: Number of shares acknowledged in the batch that produced responseTime (SV2; 1 = single share, >1 = batched ack)
@@ -1299,7 +1305,7 @@ paths:
             type: array
             items:
               type: string
-            example: [hashrate,hashrate_1m,hashrate_10m,hashrate_1h,asicTemp,vrTemp,asicVoltage,voltage,power,current,fanSpeed,fanRpm,fan2Rpm,wifiRssi,freeHeap,responseTime,shareDiff]
+            example: [hashrate,hashrate_1m,hashrate_10m,hashrate_1h,asicTemp,vrTemp,asicVoltage,voltage,power,current,fanSpeed,fanRpm,fan2Rpm,wifiRssi,freeHeap,responseTime,shareDiff,shareRate,rejectRate]
           description: List of labels for which data should be retrieved
       tags:
         - system
