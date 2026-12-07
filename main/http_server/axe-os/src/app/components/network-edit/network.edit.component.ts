@@ -48,6 +48,8 @@ export class NetworkEditComponent implements OnInit {
           hostname: [info.hostname, [Validators.required]],
           ssid: [info.ssid, [Validators.required]],
           wifiPass: ['*****'],
+          ssid2: [info.ssid2 ?? ''],
+          wifiPass2: [info.ssid2 ? '*****' : ''],
         });
         this.formSubject.next(this.form);
       });
@@ -65,6 +67,16 @@ export class NetworkEditComponent implements OnInit {
 
     if (form.wifiPass === '*****') {
       delete form.wifiPass;
+    }
+
+    // Backup network: optional. The password is only sent when it was changed.
+    form.ssid2 = (form.ssid2 ?? '').trim();
+    form.wifiPass2 = form.wifiPass2 == null ? '' : form.wifiPass2;
+    if (form.wifiPass2 === '*****') {
+      delete form.wifiPass2;
+    }
+    if (form.ssid2 === '') {
+      form.wifiPass2 = '';
     }
 
     // Trim SSID to remove any leading/trailing whitespace

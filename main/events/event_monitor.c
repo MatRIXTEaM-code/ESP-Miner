@@ -94,6 +94,7 @@ static void monitor_task(void *arg)
     bool prev_connected = sys->is_connected;
     bool prev_pool_down = sys->pools_unavailable;
     bool prev_fallback = sys->is_using_fallback;
+    bool prev_wifi_backup = sys->wifi_on_backup;
     bool prev_overheat = sys->overheat_mode;
     bool prev_hw_fault = sys->hardware_fault;
     bool prev_paused = sys->mining_paused;
@@ -128,6 +129,11 @@ static void monitor_task(void *arg)
                 event_log_add(EVENT_INFO, "Pool connected: %s", sys->pool_connection_info);
             }
         }
+        if (sys->wifi_on_backup != prev_wifi_backup) {
+            prev_wifi_backup = sys->wifi_on_backup;
+            event_log_add(EVENT_WARN, prev_wifi_backup ? "Main Wi-Fi not reachable: trying the backup network" : "Trying the main Wi-Fi network again");
+        }
+
         if (sys->is_using_fallback != prev_fallback) {
             prev_fallback = sys->is_using_fallback;
             event_log_add(prev_fallback ? EVENT_WARN : EVENT_INFO, prev_fallback ? "Switched to the fallback pool" : "Back on the primary pool");

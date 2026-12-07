@@ -385,6 +385,44 @@ static void ip_timeout_callback(TimerHandle_t xTimer)
     }
 }
 
+/* After this many failed attempts in a row the miner tries the other saved Wi-Fi network (backup <-> main).
+ * Does nothing when no backup network is saved. */
+#define WIFI_SWITCH_AFTER_FAILS 4
+
+static void wifi_try_other_network(GlobalState * gs)
+{
+    char * ssid2 = nvs_config_get_string(NVS_CONFIG_WIFI_SSID2);
+    if (ssid2 == NULL || ssid2[0] == '\0') {
+        free(ssid2);
+        return;
+    }
+    char * pass2 = nvs_config_get_string(NVS_CONFIG_WIFI_PASS2);
+    char * ssid1 = nvs_config_get_string(NVS_CONFIG_WIFI_SSID);
+    char * pass1 = nvs_config_get_string(NVS_CONFIG_WIFI_PASS);
+
+    bool to_backup = !gs->SYSTEM_MODULE.wifi_on_backup;
+    const char * ssid = to_backup ? ssid2 : ssid1;
+    const char * pass = to_backup ? pass2 : pass1;
+
+    wifi_config_t cfg;
+    if (ssid && pass && esp_wifi_get_config(WIFI_IF_STA, &cfg) == ESP_OK) {
+        memset(cfg.sta.ssid, 0, sizeof(cfg.sta.ssid));
+        memset(cfg.sta.password, 0, sizeof(cfg.sta.password));
+        size_t n = strlen(ssid);
+        memcpy(cfg.sta.ssid, ssid, n > 32 ? 32 : n);
+        strncpy((char *) cfg.sta.password, pass, sizeof(cfg.sta.password) - 1);
+        cfg.sta.threshold.authmode = (pass[0] == '\0') ? WIFI_AUTH_OPEN : WIFI_AUTH_WPA2_PSK;
+        if (esp_wifi_set_config(WIFI_IF_STA, &cfg) == ESP_OK) {
+            gs->SYSTEM_MODULE.wifi_on_backup = to_backup;
+            ESP_LOGW(TAG, "Trying the %s Wi-Fi network '%s'", to_backup ? "backup" : "main", ssid);
+        }
+    }
+    free(ssid2);
+    free(pass2);
+    free(ssid1);
+    free(pass1);
+}
+
 static void event_handler(void * arg, esp_event_base_t event_base, int32_t event_id, void * event_data)
 {
     GlobalState *GLOBAL_STATE = (GlobalState *)arg;
@@ -446,6 +484,9 @@ static void event_handler(void * arg, esp_event_base_t event_base, int32_t event
             vTaskDelay(5000 / portTICK_PERIOD_MS);
 
             s_retry_num++;
+            if (s_retry_num % WIFI_SWITCH_AFTER_FAILS == 0) {
+                wifi_try_other_network(GLOBAL_STATE);
+            }
             ESP_LOGI(TAG, "Retrying Wi-Fi connection...");
             esp_wifi_connect();
 

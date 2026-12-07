@@ -155,6 +155,12 @@ static void system_api_add_config(cJSON *root, GlobalState *g) {
     // Network Config
     char *ssid = nvs_config_get_string(NVS_CONFIG_WIFI_SSID);
     cJSON_AddStringToObject(root, "ssid", ssid ? ssid : "Unknown");
+    {
+        char *ssid2 = nvs_config_get_string(NVS_CONFIG_WIFI_SSID2);
+        cJSON_AddStringToObject(root, "ssid2", ssid2 ? ssid2 : "");
+        free(ssid2);
+        cJSON_AddBoolToObject(root, "wifiOnBackup", g->SYSTEM_MODULE.wifi_on_backup);
+    }
     free(ssid);
 
     cJSON_AddStringToObject(root, "ipv4", g->SYSTEM_MODULE.ip_addr_str);

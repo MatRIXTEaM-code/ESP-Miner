@@ -43,6 +43,23 @@
           </div>
         </div>
       </div>
+      <div class="flex flex-col md:flex-row md:items-center mb-4 gap-2">
+        <label for="ssid2" class="w-full md:w-2/12 font-medium">
+          <tooltip-text-icon
+            text="Backup Wi-Fi SSID"
+            tooltip="Optional. If the main network cannot be reached after a few tries, the miner tries this one, and switches back when this one fails. Leave empty to turn off."
+            />
+        </label>
+        <div class="w-full md:w-10/12">
+          <input class="input-text" id="ssid2" type="text" formControlName="ssid2" placeholder="Optional" />
+        </div>
+      </div>
+      <div class="flex flex-col md:flex-row md:items-center mb-4 gap-2">
+        <label for="wifiPass2" class="w-full md:w-2/12 font-medium">Backup Wi-Fi Password</label>
+        <div class="w-full md:w-10/12">
+          <input class="input-text" id="wifiPass2" type="password" formControlName="wifiPass2" placeholder="Backup Wi-Fi password" />
+        </div>
+      </div>
       <div class="flex mt-5 gap-3">
         <button [disabled]="!form.dirty || form.invalid" (click)="updateSystem()"
         class="btn">Save</button>
