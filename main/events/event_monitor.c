@@ -11,6 +11,7 @@
 #include "freertos/task.h"
 
 #include "event_log.h"
+#include "reboot_log.h"
 #include "global_state.h"
 #include "nvs_config.h"
 #include "vcore.h"
@@ -82,6 +83,7 @@ static void monitor_task(void *arg)
     PowerManagementModule *pm = &GS->POWER_MANAGEMENT_MODULE;
 
     event_log_add(EVENT_INFO, "Miner started (%s)", reset_reason_text(esp_reset_reason()));
+    reboot_log_record_boot();
     {
         char *sha = nvs_config_get_string(NVS_CONFIG_LAST_FW_SHA256);
         if (sha && sha[0]) {

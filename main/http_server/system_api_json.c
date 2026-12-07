@@ -75,6 +75,8 @@ static void system_api_add_telemetry(cJSON *root, GlobalState *g) {
     cJSON_AddNumberToObject(root, "poolDifficulty", g->pool_difficulty);
     cJSON_AddFloatToObject(root, "responseTime", g->SYSTEM_MODULE.response_time);
     cJSON_AddFloatToObject(root, "lastSubmittedDiff", g->SYSTEM_MODULE.last_submitted_diff);
+    cJSON_AddFloatToObject(root, "shareRate", g->SYSTEM_MODULE.share_rate);
+    cJSON_AddFloatToObject(root, "rejectRate", g->SYSTEM_MODULE.reject_rate);
     cJSON_AddNumberToObject(root, "responseShareBatch", g->SYSTEM_MODULE.response_share_batch);
     cJSON_AddFloatToObject(root, "processTime", g->SYSTEM_MODULE.process_time);
     cJSON_AddNumberToObject(root, "workReceived", g->SYSTEM_MODULE.work_received);

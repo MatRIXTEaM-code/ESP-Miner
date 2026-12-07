@@ -104,6 +104,8 @@ typedef struct SystemModule
     uint16_t response_share_batch;
     float process_time;
     float last_submitted_diff; // difficulty of the most recently submitted share
+    float share_rate;   // accepted shares per minute (5 min window), set by the statistics task
+    float reject_rate;  // rejected shares per minute (5 min window)
     float cpu_usage;
     char pool_connection_info[64];
     bool overheat_mode;

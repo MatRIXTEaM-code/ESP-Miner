@@ -30,6 +30,8 @@ struct StatisticsData
     uint32_t freeHeap;
     float responseTime;
     float shareDiff;
+    float shareRate;   /* accepted shares per minute, 5 minute window */
+    float rejectRate;  /* rejected shares per minute, 5 minute window */
 };
 
 bool getStatisticData(uint16_t index, StatisticsDataPtr dataOut);

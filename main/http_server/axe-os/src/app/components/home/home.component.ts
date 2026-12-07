@@ -667,7 +667,22 @@ export class HomeComponent implements OnInit, OnDestroy {
               pointStyle: 'rectRounded',
               boxWidth: 10,
               boxHeight: 10,
-              padding: 16
+              padding: 16,
+              // Hidden series: hollow box and dimmed text instead of a hard-to-read strike-through
+              generateLabels: (chart: any) => chart.data.datasets.map((ds: any, i: number) => {
+                const off = !chart.isDatasetVisible(i);
+                const colour = typeof ds.borderColor === 'string' ? ds.borderColor : textColorSecondary;
+                return {
+                  text: ds.label,
+                  fillStyle: off ? 'transparent' : colour,
+                  strokeStyle: colour,
+                  lineWidth: 2,
+                  fontColor: off ? 'rgba(128, 138, 150, 0.6)' : textColorSecondary,
+                  hidden: false,
+                  datasetIndex: i,
+                  pointStyle: 'rectRounded'
+                };
+              })
           },
           onClick: (e: any, legendItem: any, legend: any) => {
             const index = legendItem.datasetIndex;
@@ -1487,6 +1502,8 @@ export class HomeComponent implements OnInit, OnDestroy {
       case eChartLabel.fan2Rpm:          return 7000;
       case eChartLabel.responseTime:     return 50;
       case eChartLabel.shareDiff:        return Math.max(2000, (info.poolDifficulty ?? 0) * 2);
+      case eChartLabel.shareRate:
+      case eChartLabel.rejectRate:       return Math.max(10, Math.ceil((info.shareRate ?? 0) * 1.5));
       default:                           return 0;
     }
   }
@@ -1512,6 +1529,8 @@ export class HomeComponent implements OnInit, OnDestroy {
       case eChartLabel.freeHeap:           return info.freeHeap;
       case eChartLabel.responseTime:       return info.responseTime;
       case eChartLabel.shareDiff:          return info.lastSubmittedDiff ?? 0;
+      case eChartLabel.shareRate:          return info.shareRate ?? 0;
+      case eChartLabel.rejectRate:         return info.rejectRate ?? 0;
       default:                             return 0.0;
     }
   }
@@ -1537,6 +1556,8 @@ export class HomeComponent implements OnInit, OnDestroy {
       case eChartLabel.freeHeap:         return {suffix: ' B', precision: 0};
       case eChartLabel.responseTime:     return {suffix: ' ms', precision: 1};
       case eChartLabel.shareDiff:        return {suffix: '', precision: 0};
+      case eChartLabel.shareRate:
+      case eChartLabel.rejectRate:       return {suffix: ' /min', precision: 1};
       default:                           return {suffix: '', precision: 0};
     }
   }

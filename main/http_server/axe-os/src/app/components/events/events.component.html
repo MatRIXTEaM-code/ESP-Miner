@@ -43,5 +43,31 @@
         </ol>
       }
     </div>
+
+    @if (reboots.length > 0) {
+      <div class="card ev-list">
+        <div class="ev-bar">
+          <h3 class="m-0">Restart history</h3>
+          <span class="ev-sub">last {{ reboots.length }} starts, kept across restarts</span>
+        </div>
+        <ol class="ev-tl">
+          @for (r of reboots; track r.seq) {
+            <li [ngClass]="isProblem(r) ? 'error' : 'info'">
+              <span class="ev-dot"><i class="pi" [ngClass]="isProblem(r) ? 'pi-times-circle' : 'pi-power-off'"></i></span>
+              <div class="ev-body">
+                <div class="ev-msg">Start #{{ r.seq }}: {{ r.reason }}</div>
+                <div class="ev-meta"><span>{{ rebootWhen(r) }}</span>@if (r.ranFor >= 0) { <span>&middot; ran {{ ranText(r) }} before this</span> }</div>
+              </div>
+            </li>
+          }
+        </ol>
+        @if (coredumpBytes > 0) {
+          <div class="ev-sub mt-2">
+            A crash report ({{ coredumpBytes | number }} bytes) is saved on the miner.
+            <a href="/api/coredump" download="bitaxe-coredump.elf">Download it</a> and attach it if you report the crash.
+          </div>
+        }
+      </div>
+    }
   }
 </div>

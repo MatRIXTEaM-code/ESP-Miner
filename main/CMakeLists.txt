@@ -42,6 +42,7 @@ SRCS
     "./http_server/events_api.c"
     "./events/event_log.c"
     "./events/event_monitor.c"
+    "./events/reboot_log.c"
     "./events/fw_hash.c"
     "./alerts/alerts.c"
     "./alerts/alert_rules.c"
@@ -103,6 +104,8 @@ REQUIRES
 PRIV_REQUIRES
     "app_update"
     "esp_adc"
+    "espcoredump"
+    "esp_partition"
     "esp_app_format"
     "esp_driver_gpio"
     "esp_event"

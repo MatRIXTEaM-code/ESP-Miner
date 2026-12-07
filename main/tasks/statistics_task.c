@@ -147,6 +147,35 @@ bool getStatisticData(uint16_t index, StatisticsDataPtr dataOut)
     return result;
 }
 
+#define SHARE_RATE_WINDOW_S 300
+
+static uint64_t s_acc_ring[SHARE_RATE_WINDOW_S];
+static uint64_t s_rej_ring[SHARE_RATE_WINDOW_S];
+static uint32_t s_ring_fill;
+static uint32_t s_ring_pos;
+
+/* Rate over the last (up to) 5 minutes, from the running accepted / rejected counters. */
+static void update_share_rates(const SystemModule * sys, float * rate, float * rejectRate)
+{
+    const uint64_t acc = sys->shares_accepted;
+    const uint64_t rej = sys->shares_rejected;
+    if (s_ring_fill > 0) {
+        const uint32_t oldest = (s_ring_fill < SHARE_RATE_WINDOW_S) ? 0 : s_ring_pos;
+        const uint32_t span = s_ring_fill;
+        *rate = (acc >= s_acc_ring[oldest]) ? (float) (acc - s_acc_ring[oldest]) * 60.0f / (float) span : 0;
+        *rejectRate = (rej >= s_rej_ring[oldest]) ? (float) (rej - s_rej_ring[oldest]) * 60.0f / (float) span : 0;
+    } else {
+        *rate = 0;
+        *rejectRate = 0;
+    }
+    s_acc_ring[s_ring_pos] = acc;
+    s_rej_ring[s_ring_pos] = rej;
+    s_ring_pos = (s_ring_pos + 1) % SHARE_RATE_WINDOW_S;
+    if (s_ring_fill < SHARE_RATE_WINDOW_S) {
+        s_ring_fill++;
+    }
+}
+
 void statistics_task(void * pvParameters)
 {
     ESP_LOGI(TAG, "Starting");
@@ -188,6 +217,9 @@ void statistics_task(void * pvParameters)
                 statsData.freeHeap = esp_get_free_heap_size();
                 statsData.responseTime = sys_module->response_time;
                 statsData.shareDiff = sys_module->last_submitted_diff;
+                update_share_rates(sys_module, &statsData.shareRate, &statsData.rejectRate);
+                sys_module->share_rate = statsData.shareRate;
+                sys_module->reject_rate = statsData.rejectRate;
 
                 addStatisticData(&statsData, configStatsFrequency);
             }

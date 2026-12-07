@@ -160,6 +160,8 @@ export class SystemApiService {
         poolDifficulty: 1000,
         responseTime: 10,
         lastSubmittedDiff: 4200,
+        shareRate: 7,
+        rejectRate: 0,
         responseShareBatch: 1,
         isUsingFallbackStratum: 0,
         poolConnectionInfo: "IPv4 (TLS)",
@@ -280,6 +282,8 @@ export class SystemApiService {
           case eChartLabel.freeHeap:     statisticsList[i][j] = freeHeapData[i];     break;
           case eChartLabel.responseTime: statisticsList[i][j] = responseTimeData[i]; break;
           case eChartLabel.shareDiff: statisticsList[i][j] = Math.round(responseTimeData[i] * 400); break;
+          case eChartLabel.shareRate: statisticsList[i][j] = 6 + (i % 3); break;
+          case eChartLabel.rejectRate: statisticsList[i][j] = i === 4 ? 1 : 0; break;
           default:
             if (columnList[j] === "timestamp") {
               statisticsList[i][j] = timestampData[i];
