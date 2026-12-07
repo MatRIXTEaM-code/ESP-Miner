@@ -149,16 +149,26 @@ bool getStatisticData(uint16_t index, StatisticsDataPtr dataOut)
 
 #define SHARE_RATE_WINDOW_S 300
 
-static uint64_t s_acc_ring[SHARE_RATE_WINDOW_S];
-static uint64_t s_rej_ring[SHARE_RATE_WINDOW_S];
+/* In PSRAM (2.4 KB) so the scarce internal RAM is left to TLS and the web server */
+static uint32_t * s_acc_ring;
+static uint32_t * s_rej_ring;
 static uint32_t s_ring_fill;
 static uint32_t s_ring_pos;
 
 /* Rate over the last (up to) 5 minutes, from the running accepted / rejected counters. */
 static void update_share_rates(const SystemModule * sys, float * rate, float * rejectRate)
 {
-    const uint64_t acc = sys->shares_accepted;
-    const uint64_t rej = sys->shares_rejected;
+    const uint32_t acc = (uint32_t) sys->shares_accepted;
+    const uint32_t rej = (uint32_t) sys->shares_rejected;
+    if (!s_acc_ring) {
+        s_acc_ring = heap_caps_calloc(SHARE_RATE_WINDOW_S, sizeof(uint32_t), MALLOC_CAP_SPIRAM);
+        s_rej_ring = heap_caps_calloc(SHARE_RATE_WINDOW_S, sizeof(uint32_t), MALLOC_CAP_SPIRAM);
+    }
+    if (!s_acc_ring || !s_rej_ring) {
+        *rate = 0;
+        *rejectRate = 0;
+        return;
+    }
     if (s_ring_fill > 0) {
         const uint32_t oldest = (s_ring_fill < SHARE_RATE_WINDOW_S) ? 0 : s_ring_pos;
         const uint32_t span = s_ring_fill;
