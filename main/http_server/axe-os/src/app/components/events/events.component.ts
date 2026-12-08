@@ -31,6 +31,16 @@ interface RebootsResponse {
   reboots: RebootRecord[];
 }
 
+interface DayRecord {
+  day: number;      // local days since 1970-01-01
+  hashrate: number; // GH/s average
+  power: number;    // W average
+  tempMax: number;
+  accepted: number;
+  rejected: number;
+  upMin: number;
+}
+
 const POLL_MS = 5000;
 const KEEP = 200;
 
@@ -54,6 +64,9 @@ export class EventsComponent implements OnInit, OnDestroy {
   public reboots: RebootRecord[] = [];
   public coredumpBytes = 0;
 
+  /** newest first */
+  public days: DayRecord[] = [];
+
   private lastId = 0;
   private timer?: ReturnType<typeof setInterval>;
 
@@ -61,6 +74,7 @@ export class EventsComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.loadReboots();
+    this.loadDays();
     this.poll();
     this.timer = setInterval(() => this.poll(), POLL_MS);
   }
@@ -82,6 +96,35 @@ export class EventsComponent implements OnInit, OnDestroy {
       },
       error: () => { /* older firmware or unreachable: the card just stays hidden */ }
     });
+  }
+
+  private loadDays(): void {
+    if (environment.mock) {
+      return;
+    }
+    this.http.get<{ days: DayRecord[] }>('/api/dailylog').subscribe({
+      next: res => { this.days = (res.days ?? []).slice().reverse(); },
+      error: () => { /* older firmware: the card stays hidden */ }
+    });
+  }
+
+  public dayText(d: DayRecord): string {
+    return new Date(d.day * 86400000).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+  }
+
+  public dayUp(d: DayRecord): string {
+    return (d.upMin / 60).toFixed(1) + ' h';
+  }
+
+  public dayRejectPct(d: DayRecord): string {
+    const t = d.accepted + d.rejected;
+    return t > 0 ? (100 * d.rejected / t).toFixed(1) + '%' : '-';
+  }
+
+  /** Bar height 0-100 against the best day shown. */
+  public bar(d: DayRecord): number {
+    const max = Math.max(1, ...this.days.map(x => x.hashrate));
+    return Math.round(100 * d.hashrate / max);
   }
 
   public isProblem(r: RebootRecord): boolean {
