@@ -31,7 +31,14 @@ static uint32_t local_day(void)
     }
     struct tm tm;
     localtime_r(&now, &tm);
-    return (uint32_t) (((int64_t) now + tm.tm_gmtoff) / 86400);
+    /* days since 1970-01-01 of the local calendar date (no tm_gmtoff in this libc) */
+    int64_t y = tm.tm_year + 1900 - (tm.tm_mon < 2);
+    int64_t era = (y >= 0 ? y : y - 399) / 400;
+    int64_t yoe = y - era * 400;
+    int64_t mp = (tm.tm_mon + 10) % 12;
+    int64_t doy = (153 * mp + 2) / 5 + tm.tm_mday - 1;
+    int64_t doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    return (uint32_t) (era * 146097 + doe - 719468);
 }
 
 static void load(void)
