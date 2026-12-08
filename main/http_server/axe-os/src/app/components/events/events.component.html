@@ -44,6 +44,35 @@
       }
     </div>
 
+    @if (days.length > 0) {
+      <div class="card ev-list">
+        <div class="ev-bar">
+          <h3 class="m-0">Daily log</h3>
+          <span class="ev-sub">last {{ days.length }} days, kept across restarts (today is still counting)</span>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-sm mb-0">
+            <thead>
+              <tr><th>Day</th><th>Hashrate</th><th class="d-none d-sm-table-cell"></th><th>Power</th><th>Max ASIC</th><th>Shares</th><th>Rejected</th><th>Up</th></tr>
+            </thead>
+            <tbody>
+              @for (d of days; track d.day) {
+                <tr>
+                  <td>{{ dayText(d) }}</td>
+                  <td>{{ d.hashrate / 1000 | number:'1.2-2' }} TH/s</td>
+                  <td class="d-none d-sm-table-cell" style="width:90px"><div style="height:8px;border-radius:4px;background:var(--primary-color);opacity:.7" [style.width.%]="bar(d)"></div></td>
+                  <td>{{ d.power | number:'1.1-1' }} W</td>
+                  <td>{{ d.tempMax | number:'1.0-0' }} &deg;C</td>
+                  <td>{{ d.accepted | number }}</td>
+                  <td>{{ dayRejectPct(d) }}</td>
+                  <td>{{ dayUp(d) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    }
     @if (reboots.length > 0) {
       <div class="card ev-list">
         <div class="ev-bar">

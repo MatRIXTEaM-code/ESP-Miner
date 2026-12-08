@@ -43,6 +43,7 @@ SRCS
     "./events/event_log.c"
     "./events/event_monitor.c"
     "./events/reboot_log.c"
+    "./events/daily_log.c"
     "./events/fw_hash.c"
     "./alerts/alerts.c"
     "./alerts/alert_rules.c"

@@ -11,6 +11,7 @@
 #include "freertos/task.h"
 
 #include "event_log.h"
+#include "daily_log.h"
 #include "global_state.h"
 #include "nvs_config.h"
 #include "vcore.h"
@@ -209,6 +210,7 @@ static void monitor_task(void *arg)
             eff_drift_minutes = 0;
         }
         if (tick % SAMPLES_PER_MIN == 0) {
+            daily_log_tick(GS);
             bool steady = !sys->mining_paused && !sys->overheat_mode && sys->hashrate_10m > 100.0f && pm->power > 1.0f;
             if (steady && uptime > EFF_WARMUP_S) {
                 float eff = pm->power / (sys->hashrate_10m / 1000.0f); /* J/TH */

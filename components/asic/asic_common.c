@@ -1,3 +1,4 @@
+#include <stdint.h>
 #include <string.h>
 #include <stdbool.h>
 #include <math.h>
@@ -156,44 +157,80 @@ int count_asic_chips(uint16_t asic_count, uint16_t chip_id, int chip_id_response
 
 esp_err_t receive_work(uint8_t * buffer, int buffer_size, uint64_t *out_timestamp_us)
 {
-    int received = SERIAL_rx(buffer, buffer_size, 10000);
+    // Ported from bitaxeorg/ESP-Miner #2021: read aligned responses in bulk and
+    // only resynchronise on a preamble after validation fails, keeping any
+    // frame already started inside the bad candidate.
+    if (buffer == NULL || buffer_size < 3 || buffer_size > UINT8_MAX + 2) {
+        ESP_LOGE(TAG, "Invalid response buffer size %i", buffer_size);
+        return ESP_FAIL;
+    }
+
+    const uint16_t timeout_ms = 10000;
+    const int64_t deadline_ms = esp_timer_get_time() / 1000 + timeout_ms;
+    int64_t remaining_ms = timeout_ms;
+    int buffered = 0;
+    bool seeking_preamble = false;
+    int received;
+
+    do {
+        uint16_t requested = seeking_preamble ? 1 : buffer_size - buffered;
+        received = SERIAL_rx(buffer + buffered, requested, (uint16_t) remaining_ms);
+        if (received <= 0) {
+            break;
+        }
+
+        buffered += received;
+        if (seeking_preamble) {
+            if (buffered == 2 && buffer[1] == (PREAMBLE & 0xFF)) {
+                seeking_preamble = false;
+            } else {
+                buffer[0] = buffer[buffered - 1];
+                buffered = buffer[0] == (PREAMBLE >> 8) ? 1 : 0;
+            }
+        } else if (buffered == buffer_size) {
+            uint16_t received_preamble = (buffer[0] << 8) | buffer[1];
+            if (received_preamble != PREAMBLE) {
+                ESP_LOGW(TAG, "ASIC response preamble mismatch: got 0x%04x, expected 0x%04x",
+                         received_preamble, PREAMBLE);
+            } else if (crc5(buffer + 2, buffer_size - 2) != 0) {
+                ESP_LOGW(TAG, "CRC5 failed on ASIC response");
+            } else {
+                if (out_timestamp_us) {
+                    *out_timestamp_us = esp_timer_get_time();
+                }
+                return ESP_OK;
+            }
+
+            int preamble_offset = -1;
+            for (int index = 1; index < buffer_size - 1; ++index) {
+                if (buffer[index] == (PREAMBLE >> 8) &&
+                    buffer[index + 1] == (PREAMBLE & 0xFF)) {
+                    preamble_offset = index;
+                    break;
+                }
+            }
+            if (preamble_offset >= 0) {
+                buffered = buffer_size - preamble_offset;
+                memmove(buffer, buffer + preamble_offset, buffered);
+            } else {
+                buffer[0] = buffer[buffer_size - 1];
+                buffered = buffer[0] == (PREAMBLE >> 8) ? 1 : 0;
+                seeking_preamble = true;
+            }
+        }
+
+        remaining_ms = deadline_ms - esp_timer_get_time() / 1000;
+    } while (remaining_ms > 0);
+
     if (out_timestamp_us) {
         *out_timestamp_us = esp_timer_get_time();
     }
-
     if (received < 0) {
         ESP_LOGE(TAG, "UART error in serial RX");
-        return ESP_FAIL;
+    } else {
+        ESP_LOGD(TAG, "UART timeout waiting for ASIC response");
     }
-
-    if (received == 0) {
-        ESP_LOGD(TAG, "UART timeout in serial RX");
-        return ESP_FAIL;
-    }
-
-    if (received != buffer_size) {
-        ESP_LOGE(TAG, "Invalid response length %i", received);
-        ESP_LOG_BUFFER_HEX(TAG, buffer, received);
-        SERIAL_clear_buffer();
-        return ESP_FAIL;
-    }
-
-    uint16_t received_preamble = (buffer[0] << 8) | buffer[1];
-    if (received_preamble != PREAMBLE) {
-        ESP_LOGE(TAG, "Preamble mismatch: got 0x%04x, expected 0x%04x", received_preamble, PREAMBLE);
-        ESP_LOG_BUFFER_HEX(TAG, buffer, received);
-        SERIAL_clear_buffer();
-        return ESP_FAIL;
-    }
-
-    if (crc5(buffer + 2, buffer_size - 2) != 0) {
-        ESP_LOGE(TAG, "Checksum failed on response");        
-        ESP_LOG_BUFFER_HEX(TAG, buffer, received);
-        SERIAL_clear_buffer();
-        return ESP_FAIL;
-    }
-
-    return ESP_OK;
+    return ESP_FAIL;
 }
 
 void get_difficulty_mask(double difficulty, uint8_t *job_difficulty_mask)
