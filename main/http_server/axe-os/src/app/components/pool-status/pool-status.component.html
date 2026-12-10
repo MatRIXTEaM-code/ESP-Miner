@@ -37,6 +37,9 @@
         <div class="ps-tile"><span>Best share (run)</span><b>{{ bestSession }}</b></div>
         <div class="ps-tile"><span>Best share (ever)</span><b>{{ best }}</b></div>
         <div class="ps-tile"><span>Closest to a block</span><b>{{ blockPct | number:'1.4-4' }}%</b></div>
+        <div class="ps-tile"><span>Block chance per day</span><b>{{ oddsText(1) }}</b></div>
+        <div class="ps-tile"><span>Block chance per year</span><b>{{ oddsText(365) }}</b></div>
+        <div class="ps-tile"><span>Average wait for a block</span><b>{{ waitText }}</b></div>
       </div>
     </div>
 

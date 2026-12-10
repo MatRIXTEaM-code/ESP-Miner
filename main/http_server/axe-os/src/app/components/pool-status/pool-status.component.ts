@@ -108,6 +108,29 @@ export class PoolStatusComponent implements OnInit, OnDestroy {
   public get poolDiff(): string { return this.diff(this.info?.poolDifficulty); }
   public get bestSession(): string { return this.diff(this.info?.bestSessionDiff); }
   public get best(): string { return this.diff(this.info?.bestDiff); }
+  /** Chance of finding a block in a given number of days at the current hashrate (Poisson, 0..1). */
+  private chance(days: number): number {
+    const n = Number(this.info?.networkDifficulty) || 0;
+    const ghs = Number(this.info?.hashRate_1h) || Number(this.info?.hashRate) || 0;
+    if (n <= 0 || ghs <= 0) { return 0; }
+    const hashesPerBlock = n * 4294967296;
+    return -Math.expm1(-(ghs * 1e9 * 86400 * days) / hashesPerBlock);
+  }
+  public oddsText(days: number): string {
+    const p = this.chance(days);
+    if (p <= 0) { return '-'; }
+    const oneIn = 1 / p;
+    return '1 in ' + (oneIn >= 1e9 ? (oneIn / 1e9).toFixed(1) + ' billion'
+      : oneIn >= 1e6 ? (oneIn / 1e6).toFixed(1) + ' million'
+      : Math.round(oneIn).toLocaleString());
+  }
+  /** Average wait for a block at the current hashrate, in years. */
+  public get waitText(): string {
+    const p = this.chance(365);
+    if (p <= 0) { return '-'; }
+    const years = -365 / Math.log1p(-p) / 365;
+    return years >= 1e6 ? (years / 1e6).toFixed(1) + ' million years' : Math.round(years).toLocaleString() + ' years';
+  }
   /** How close the best share this run is to a block, in percent. Mostly a bit of fun. */
   public get blockPct(): number {
     const n = Number(this.info?.networkDifficulty) || 0;
