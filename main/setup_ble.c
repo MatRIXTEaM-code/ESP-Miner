@@ -67,7 +67,7 @@ static GlobalState *setup_ble_global_state;
 
 #if defined(CONFIG_BT_NIMBLE_ENABLED) && CONFIG_BT_NIMBLE_ENABLED
 static bool setup_ble_started;
-static bool setup_ble_synced;
+static volatile bool setup_ble_synced;
 static bool classic_bt_mem_released;
 static uint8_t setup_ble_own_addr_type;
 static uint16_t setup_ble_status_val_handle;
@@ -717,6 +717,12 @@ void setup_ble_stop(void)
 #if defined(CONFIG_BT_NIMBLE_ENABLED) && CONFIG_BT_NIMBLE_ENABLED
     if (!setup_ble_started) {
         return;
+    }
+
+    /* Let a host that is still starting finish first: stopping it half way asserts in
+     * ble_hs_event_start_stage2 and reboots the miner. Gives up after 5 s. */
+    for (int waited_ms = 0; !setup_ble_synced && waited_ms < 5000; waited_ms += 100) {
+        vTaskDelay(100 / portTICK_PERIOD_MS);
     }
 
     ESP_LOGI(TAG, "Stopping setup BLE");
