@@ -1,8 +1,10 @@
 #include "daily_log.h"
 
+#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "nvs.h"
 
@@ -15,7 +17,7 @@
 
 static const char *TAG = "daily_log";
 
-static daily_record_t s_recs[DAILY_LOG_MAX];
+static daily_record_t *s_recs; /* PSRAM: keeps about 2.5 KB of internal RAM free */
 static size_t s_n;
 static bool s_loaded;
 static double s_hash_sum, s_power_sum;
@@ -44,11 +46,19 @@ static uint32_t local_day(void)
 static void load(void)
 {
     s_loaded = true;
+    s_recs = heap_caps_calloc(DAILY_LOG_MAX, sizeof(daily_record_t), MALLOC_CAP_SPIRAM);
+    if (!s_recs) {
+        s_recs = calloc(DAILY_LOG_MAX, sizeof(daily_record_t));
+    }
+    if (!s_recs) {
+        ESP_LOGW(TAG, "no memory for the daily log");
+        return;
+    }
     nvs_handle_t h;
     if (nvs_open(NS, NVS_READONLY, &h) != ESP_OK) {
         return;
     }
-    size_t len = sizeof(s_recs);
+    size_t len = DAILY_LOG_MAX * sizeof(daily_record_t);
     esp_err_t e = nvs_get_blob(h, KEY, s_recs, &len);
     nvs_close(h);
     if (e == ESP_OK && len % sizeof(daily_record_t) == 0) {
@@ -87,6 +97,9 @@ void daily_log_tick(GlobalState *gs)
     }
     if (!s_loaded) {
         load();
+    }
+    if (!s_recs) {
+        return;
     }
 
     SystemModule *sys = &gs->SYSTEM_MODULE;
@@ -138,6 +151,9 @@ size_t daily_log_read(daily_record_t *out, size_t max)
 {
     if (!s_loaded) {
         load();
+    }
+    if (!s_recs) {
+        return 0;
     }
     size_t n = s_n > max ? max : s_n;
     memcpy(out, s_recs + (s_n - n), n * sizeof(daily_record_t));
