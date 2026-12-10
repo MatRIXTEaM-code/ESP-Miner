@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "cJSON.h"
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 
 #include "events/event_log.h"
@@ -159,7 +160,7 @@ static esp_err_t GET_dailylog(httpd_req_t *req)
     if (is_network_allowed(req) != ESP_OK) {
         return httpd_resp_send_err(req, HTTPD_401_UNAUTHORIZED, "Unauthorized");
     }
-    daily_record_t *recs = malloc(sizeof(daily_record_t) * DAILY_LOG_MAX);
+    daily_record_t *recs = heap_caps_malloc(sizeof(daily_record_t) * DAILY_LOG_MAX, MALLOC_CAP_SPIRAM);
     if (!recs) {
         return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Memory allocation failed");
     }
