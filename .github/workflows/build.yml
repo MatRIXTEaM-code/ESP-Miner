@@ -43,4 +43,8 @@ jobs:
       with:
         name: esp-miner.bin
         path: ./build/esp-miner.bin
-
+    - name: upload esp-miner.elf (symbols for decoding crash dumps)
+      uses: actions/upload-artifact@v4
+      with:
+        name: esp-miner.elf
+        path: ./build/esp-miner.elf
