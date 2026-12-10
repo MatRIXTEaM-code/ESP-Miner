@@ -44,6 +44,25 @@
       }
     </div>
 
+    @if (hist.length > 0) {
+      <div class="card ev-list">
+        <div class="ev-bar">
+          <h3 class="m-0">Last 24 hours</h3>
+          <span class="ev-sub">{{ histSpan }}, one point every 10 minutes, kept across restarts</span>
+        </div>
+        @for (c of hist; track c.key) {
+          <div class="mb-3">
+            <div class="d-flex justify-content-between ev-sub">
+              <span>{{ c.title }}</span>
+              <span>now {{ c.last | number:'1.' + c.decimals + '-' + c.decimals }} {{ c.unit }} &middot; range {{ c.min | number:'1.' + c.decimals + '-' + c.decimals }}&ndash;{{ c.max | number:'1.' + c.decimals + '-' + c.decimals }}</span>
+            </div>
+            <svg viewBox="0 0 600 70" preserveAspectRatio="none" style="width:100%;height:70px;display:block">
+              <polyline [attr.points]="c.line" fill="none" [attr.stroke]="c.color" stroke-width="1.6" vector-effect="non-scaling-stroke"/>
+            </svg>
+          </div>
+        }
+      </div>
+    }
     @if (days.length > 0) {
       <div class="card ev-list">
         <div class="ev-bar">
