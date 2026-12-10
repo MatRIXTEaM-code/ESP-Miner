@@ -23,6 +23,25 @@ typedef struct GlobalState GlobalState;
  * when the day changes and every 3 hours (about 8 small writes a day). */
 void daily_log_tick(GlobalState *gs);
 
+/* 24 hour history: one point per 10 minutes, kept across restarts (flash written once an hour). */
+#define HISTORY_MAX 144
+#define HISTORY_STEP_S 600
+
+typedef struct {
+    uint32_t time;     /* unix time at the end of the 10 minute slot */
+    uint16_t hash;     /* average hashrate, GH/s x 10 */
+    uint16_t power;    /* average power, W x 10 */
+    int16_t  temp;     /* average ASIC temperature, C x 10 */
+    int16_t  vr;       /* average voltage regulator temperature, C x 10 */
+    uint8_t  fan;      /* average fan, % */
+    uint8_t  accepted; /* shares accepted in the slot (saturates at 255) */
+    uint8_t  rejected;
+    uint8_t  pad;
+} history_point_t;
+
+/* Copies the stored points, oldest first. Returns how many. */
+size_t history_read(history_point_t *out, size_t max);
+
 /* Copies the stored days plus today so far, oldest first. Returns how many. */
 size_t daily_log_read(daily_record_t *out, size_t max);
 

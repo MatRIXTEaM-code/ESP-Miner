@@ -41,6 +41,20 @@ interface DayRecord {
   upMin: number;
 }
 
+interface HistPoint { t: number; h: number; p: number; c: number; v: number; f: number; a: number; r: number; }
+
+interface HistChart {
+  key: string;
+  title: string;
+  unit: string;
+  color: string;
+  line: string;   // SVG polyline points
+  min: number;
+  max: number;
+  last: number;
+  decimals: number;
+}
+
 const POLL_MS = 5000;
 const KEEP = 200;
 
@@ -67,6 +81,10 @@ export class EventsComponent implements OnInit, OnDestroy {
   /** newest first */
   public days: DayRecord[] = [];
 
+  /** last 24 hours, one chart per measurement */
+  public hist: HistChart[] = [];
+  public histSpan = '';
+
   private lastId = 0;
   private timer?: ReturnType<typeof setInterval>;
 
@@ -75,6 +93,7 @@ export class EventsComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.loadReboots();
     this.loadDays();
+    this.loadHistory();
     this.poll();
     this.timer = setInterval(() => this.poll(), POLL_MS);
   }
@@ -106,6 +125,45 @@ export class EventsComponent implements OnInit, OnDestroy {
       next: res => { this.days = (res.days ?? []).slice().reverse(); },
       error: () => { /* older firmware: the card stays hidden */ }
     });
+  }
+
+  private loadHistory(): void {
+    if (environment.mock) {
+      return;
+    }
+    this.http.get<{ points: HistPoint[] }>('/api/history').subscribe({
+      next: res => this.buildHistory(res.points ?? []),
+      error: () => { /* older firmware: the card stays hidden */ }
+    });
+  }
+
+  private buildHistory(points: HistPoint[]): void {
+    if (points.length < 2) {
+      this.hist = [];
+      return;
+    }
+    const W = 600, H = 70;
+    const end = Math.max(Date.now() / 1000, points[points.length - 1].t);
+    const start = end - 86400;
+    const specs: { key: string; title: string; unit: string; color: string; get: (p: HistPoint) => number; decimals: number }[] = [
+      { key: 'h', title: 'Hashrate', unit: 'TH/s', color: '#22c55e', get: p => p.h / 1000, decimals: 2 },
+      { key: 'c', title: 'ASIC temperature', unit: '°C', color: '#f97316', get: p => p.c, decimals: 1 },
+      { key: 'p', title: 'Power', unit: 'W', color: '#3b82f6', get: p => p.p, decimals: 1 },
+      { key: 'f', title: 'Fan', unit: '%', color: '#a855f7', get: p => p.f, decimals: 0 },
+    ];
+    this.hist = specs.map(s => {
+      const vals = points.map(p => s.get(p));
+      let min = Math.min(...vals), max = Math.max(...vals);
+      if (max - min < 1e-6) { min -= 1; max += 1; }
+      const pad = (max - min) * 0.1;
+      min -= pad; max += pad;
+      const line = points
+        .map((p, i) => `${(Math.max(0, p.t - start) / 86400 * W).toFixed(1)},${(H - (vals[i] - min) / (max - min) * H).toFixed(1)}`)
+        .join(' ');
+      return { key: s.key, title: s.title, unit: s.unit, color: s.color, line, min: min + pad, max: max - pad, last: vals[vals.length - 1], decimals: s.decimals };
+    });
+    const first = new Date(Math.max(start, points[0].t) * 1000);
+    this.histSpan = 'since ' + first.toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' });
   }
 
   public dayText(d: DayRecord): string {

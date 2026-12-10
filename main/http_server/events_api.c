@@ -2,6 +2,7 @@
 
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #include "cJSON.h"
 #include "esp_heap_caps.h"
@@ -198,6 +199,57 @@ static esp_err_t GET_dailylog(httpd_req_t *req)
     return res;
 }
 
+/* GET /api/history -> {"step":600,"points":[{t,h,p,c,v,f,a,r}, ...]} oldest first, last 24 hours.
+ * t unix time, h hashrate GH/s, p power W, c ASIC C, v regulator C, f fan %, a accepted, r rejected (per 10 min) */
+static esp_err_t GET_history(httpd_req_t *req)
+{
+    if (is_network_allowed(req) != ESP_OK) {
+        return httpd_resp_send_err(req, HTTPD_401_UNAUTHORIZED, "Unauthorized");
+    }
+    history_point_t *pts = heap_caps_malloc(sizeof(history_point_t) * HISTORY_MAX, MALLOC_CAP_SPIRAM);
+    if (!pts) {
+        return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Memory allocation failed");
+    }
+    size_t n = history_read(pts, HISTORY_MAX);
+    time_t now = time(NULL);
+
+    cJSON *root = cJSON_CreateObject();
+    cJSON *arr = cJSON_CreateArray();
+    if (!root || !arr) {
+        free(pts);
+        cJSON_Delete(root);
+        cJSON_Delete(arr);
+        return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Memory allocation failed");
+    }
+    cJSON_AddNumberToObject(root, "step", HISTORY_STEP_S);
+    cJSON_AddItemToObject(root, "points", arr);
+    for (size_t i = 0; i < n; i++) {
+        if (now > 1735689600 && (int64_t) pts[i].time < (int64_t) now - 86400) {
+            continue; /* older than 24 hours */
+        }
+        cJSON *o = cJSON_CreateObject();
+        if (!o) {
+            break;
+        }
+        cJSON_AddNumberToObject(o, "t", pts[i].time);
+        cJSON_AddNumberToObject(o, "h", pts[i].hash / 10.0);
+        cJSON_AddNumberToObject(o, "p", pts[i].power / 10.0);
+        cJSON_AddNumberToObject(o, "c", pts[i].temp / 10.0);
+        cJSON_AddNumberToObject(o, "v", pts[i].vr / 10.0);
+        cJSON_AddNumberToObject(o, "f", pts[i].fan);
+        cJSON_AddNumberToObject(o, "a", pts[i].accepted);
+        cJSON_AddNumberToObject(o, "r", pts[i].rejected);
+        cJSON_AddItemToArray(arr, o);
+    }
+    free(pts);
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    set_cors_headers(req);
+    esp_err_t res = HTTP_send_json(req, root, &events_prebuffer_len);
+    cJSON_Delete(root);
+    return res;
+}
+
 /* GET /api/coredump -> the saved crash dump (ELF), 404 when there is none */
 static esp_err_t GET_coredump(httpd_req_t *req)
 {
@@ -250,6 +302,10 @@ esp_err_t register_events_api_endpoints(httpd_handle_t server, void *ctx)
         ESP_LOGE(TAG, "failed to register %s", uri_reboots.uri);
     }
     const httpd_uri_t uri_daily = {.uri = "/api/dailylog", .method = HTTP_GET, .handler = GET_dailylog, .user_ctx = ctx};
+    const httpd_uri_t uri_hist = {.uri = "/api/history", .method = HTTP_GET, .handler = GET_history, .user_ctx = ctx};
+    if (httpd_register_uri_handler(server, &uri_hist) != ESP_OK) {
+        ESP_LOGE(TAG, "failed to register %s", uri_hist.uri);
+    }
     if (httpd_register_uri_handler(server, &uri_daily) != ESP_OK) {
         ESP_LOGE(TAG, "failed to register %s", uri_daily.uri);
     }
