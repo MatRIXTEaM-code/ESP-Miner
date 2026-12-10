@@ -264,11 +264,12 @@ void app_main(void)
     // While the device is still in setup mode (config AP up but no WiFi
     // connection), expose the BLE provisioning service so the miner can be
     // configured over Bluetooth. A short grace period avoids spinning up BLE on
-    // a normal boot that connects within a few seconds. setup_ble_start() is
+    // a normal boot that connects within a few seconds (20 s: Wi-Fi normally connects after
+    // about 5 s, and starting NimBLE right as it connects can crash the host). setup_ble_start() is
     // idempotent and only takes effect once the AP is actually enabled.
     int setup_ble_grace_ms = 0;
     while (!GLOBAL_STATE.SYSTEM_MODULE.is_connected) {
-        if (GLOBAL_STATE.SYSTEM_MODULE.ap_enabled && setup_ble_grace_ms >= 5000) {
+        if (GLOBAL_STATE.SYSTEM_MODULE.ap_enabled && setup_ble_grace_ms >= 20000) {
             setup_ble_start(&GLOBAL_STATE);
         }
         setup_ble_grace_ms += 100;
