@@ -19,25 +19,27 @@ typedef struct {
 
 typedef struct GlobalState GlobalState;
 
+/* Writes how much of the settings storage is used into the event log (call once the clock/event log are up). */
+void daily_log_report_storage(void);
+
 /* Call once a minute from the event monitor. Does nothing until the clock is set. Flash is written
  * when the day changes and every 3 hours (about 8 small writes a day). */
 void daily_log_tick(GlobalState *gs);
 
-/* 24 hour history: one point per 10 minutes, kept across restarts (flash written once an hour). */
-#define HISTORY_MAX 144
-#define HISTORY_STEP_S 600
+/* 24 hour history: one point per 20 minutes, kept across restarts (flash written once an hour). */
+#define HISTORY_MAX 72
+#define HISTORY_STEP_S 1200
 
 typedef struct {
-    uint32_t time;     /* unix time at the end of the 10 minute slot */
+    uint32_t time;     /* unix time at the end of the slot */
     uint16_t hash;     /* average hashrate, GH/s x 10 */
     uint16_t power;    /* average power, W x 10 */
     int16_t  temp;     /* average ASIC temperature, C x 10 */
-    int16_t  vr;       /* average voltage regulator temperature, C x 10 */
     uint8_t  fan;      /* average fan, % */
     uint8_t  accepted; /* shares accepted in the slot (saturates at 255) */
     uint8_t  rejected;
     uint8_t  pad;
-} history_point_t;
+} __attribute__((packed)) history_point_t; /* 14 bytes */
 
 /* Copies the stored points, oldest first. Returns how many. */
 size_t history_read(history_point_t *out, size_t max);

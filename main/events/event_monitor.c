@@ -83,6 +83,7 @@ static void monitor_task(void *arg)
     PowerManagementModule *pm = &GS->POWER_MANAGEMENT_MODULE;
 
     event_log_add(EVENT_INFO, "Miner started (%s)", reset_reason_text(esp_reset_reason()));
+    daily_log_report_storage();
     {
         char *sha = nvs_config_get_string(NVS_CONFIG_LAST_FW_SHA256);
         if (sha && sha[0]) {

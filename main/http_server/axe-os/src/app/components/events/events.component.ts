@@ -41,7 +41,7 @@ interface DayRecord {
   upMin: number;
 }
 
-interface HistPoint { t: number; h: number; p: number; c: number; v: number; f: number; a: number; r: number; }
+interface HistPoint { t: number; h: number; p: number; c: number; f: number; a: number; r: number; }
 
 interface HistChart {
   key: string;

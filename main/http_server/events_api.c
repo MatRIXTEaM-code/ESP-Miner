@@ -200,7 +200,7 @@ static esp_err_t GET_dailylog(httpd_req_t *req)
 }
 
 /* GET /api/history -> {"step":600,"points":[{t,h,p,c,v,f,a,r}, ...]} oldest first, last 24 hours.
- * t unix time, h hashrate GH/s, p power W, c ASIC C, v regulator C, f fan %, a accepted, r rejected (per 10 min) */
+ * t unix time, h hashrate GH/s, p power W, c ASIC C, f fan %, a accepted, r rejected (per 20 min) */
 static esp_err_t GET_history(httpd_req_t *req)
 {
     if (is_network_allowed(req) != ESP_OK) {
@@ -235,7 +235,6 @@ static esp_err_t GET_history(httpd_req_t *req)
         cJSON_AddNumberToObject(o, "h", pts[i].hash / 10.0);
         cJSON_AddNumberToObject(o, "p", pts[i].power / 10.0);
         cJSON_AddNumberToObject(o, "c", pts[i].temp / 10.0);
-        cJSON_AddNumberToObject(o, "v", pts[i].vr / 10.0);
         cJSON_AddNumberToObject(o, "f", pts[i].fan);
         cJSON_AddNumberToObject(o, "a", pts[i].accepted);
         cJSON_AddNumberToObject(o, "r", pts[i].rejected);
