@@ -268,8 +268,19 @@ void app_main(void)
     // about 5 s, and starting NimBLE right as it connects can crash the host). setup_ble_start() is
     // idempotent and only takes effect once the AP is actually enabled.
     int setup_ble_grace_ms = 0;
+    // A miner that already has a Wi-Fi network saved only needs Bluetooth if it stays offline for
+    // two minutes; an unconfigured miner offers it after 5 s as before. Starting NimBLE on a normal
+    // boot crashed twice (asserts in ble_hs_event_start_stage2 and ble_store_config_init).
+    int setup_ble_start_after_ms = 5000;
+    {
+        char *saved_ssid = nvs_config_get_string(NVS_CONFIG_WIFI_SSID);
+        if (saved_ssid && saved_ssid[0]) {
+            setup_ble_start_after_ms = 120000;
+        }
+        free(saved_ssid);
+    }
     while (!GLOBAL_STATE.SYSTEM_MODULE.is_connected) {
-        if (GLOBAL_STATE.SYSTEM_MODULE.ap_enabled && setup_ble_grace_ms >= 20000) {
+        if (GLOBAL_STATE.SYSTEM_MODULE.ap_enabled && setup_ble_grace_ms >= setup_ble_start_after_ms) {
             setup_ble_start(&GLOBAL_STATE);
         }
         setup_ble_grace_ms += 100;
