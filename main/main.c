@@ -85,7 +85,7 @@ static void crash_streak_clear(void * arg)
 }
 
 // Three crashes in a row (panic or watchdog) switch the optional features off, so the core mining
-// and the web page keep working while the cause is found. A power cycle clears it.
+// and the web page keep working while the cause is found. A power cycle, restart or firmware update clears it.
 static void crash_guard_init(void)
 {
     esp_reset_reason_t r = esp_reset_reason();
@@ -94,7 +94,8 @@ static void crash_guard_init(void)
         s_crash_streak = 0;
     }
     bool crashed = (r == ESP_RST_PANIC || r == ESP_RST_INT_WDT || r == ESP_RST_TASK_WDT || r == ESP_RST_WDT);
-    s_crash_streak = crashed ? s_crash_streak + 1 : (r == ESP_RST_POWERON ? 0 : s_crash_streak);
+    // a power cycle or a deliberate restart (restart button, firmware update) starts a fresh count
+    s_crash_streak = crashed ? s_crash_streak + 1 : ((r == ESP_RST_POWERON || r == ESP_RST_SW) ? 0 : s_crash_streak);
     g_safe_mode = s_crash_streak >= 3;
     if (g_safe_mode) {
         ESP_LOGE(TAG, "SAFE MODE: %u crashes in a row, optional features are off until a power cycle", (unsigned) s_crash_streak);
