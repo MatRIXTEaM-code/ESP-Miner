@@ -63,6 +63,9 @@
                       @if (info.expectedHashrate) {
                         <td class="p-0 pl-3 text-center leading-none whitespace-nowrap">
                           {{info.expectedHashrate | hashSuffix: { tickmark: true } }}
+                          @if (info.hashRate_1h) {
+                            <span class="text-secondary" title="1 hour average hashrate as a percentage of the expected hashrate"> · {{ info.hashRate_1h / info.expectedHashrate * 100 | number:'1.0-0' }}%</span>
+                          }
                         </td>
                       }
                     </tr>
@@ -660,6 +663,20 @@
               </div>
               <div>
                 <span>{{ info.totalUptimeSeconds | dateAgo: { intervals: 2, strict:true, short:false } }}</span>
+              </div>
+            </div>
+          }
+
+          @if (info.resetReason) {
+            <div class="flex flex-nowrap mb-1">
+              <div class="w-24 shrink-0 text-secondary">
+                <tooltip-text-icon
+                  text="Last restart"
+                  tooltip="Why the miner last restarted. Power on, software restart and firmware update are normal. Panic, watchdog or brownout means it crashed or lost power: see the Events page for the history and a crash report."
+                />
+              </div>
+              <div>
+                <span [class.text-orange-400]="isFaultReset(info.resetReason)">{{ info.resetReason }}</span>
               </div>
             </div>
           }
