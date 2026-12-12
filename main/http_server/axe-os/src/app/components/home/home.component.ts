@@ -1293,6 +1293,10 @@ export class HomeComponent implements OnInit, OnDestroy {
     return percentage < 10 ? percentage.toPrecision(2) : percentage.toFixed(1);
   }
 
+  public isFaultReset(reason: string): boolean {
+    return /panic|exception|watchdog|brownout|brown-out/i.test(String(reason || ''));
+  }
+
   public getHeatmapLightness(domainHashrate: number, expectedHashrate: number): string {
     const expected = expectedHashrate || 1;
     const ratio = Math.max(0, Math.min(2, (domainHashrate / expected) * this.asicsAmount) * this.asicDomainsAmount);
